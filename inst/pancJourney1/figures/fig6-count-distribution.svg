@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="272" viewBox="0 0 460 272">
+<rect width="460" height="272" fill="#ffffff"/>
+<text x="14.00" y="22.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.0" fill="#191919" text-anchor="start" font-weight="600">CEACAM8 counts per cell in the 6,361 CEACAM6-negative cells</text>
+<text x="14.00" y="39.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">Sparse single counts: consistent with cross-hybridisation or with RNA-poor cells</text>
+<line x1="56.00" y1="212.00" x2="436.00" y2="212.00" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="48.00" y="216.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#666666" text-anchor="end" font-weight="normal">0</text>
+<line x1="56.00" y1="161.67" x2="436.00" y2="161.67" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="48.00" y="165.67" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#666666" text-anchor="end" font-weight="normal">2,000</text>
+<line x1="56.00" y1="111.33" x2="436.00" y2="111.33" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="48.00" y="115.33" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#666666" text-anchor="end" font-weight="normal">4,000</text>
+<line x1="56.00" y1="61.00" x2="436.00" y2="61.00" stroke="#e6e6e6" stroke-width="1.0"/>
+<text x="48.00" y="65.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.0" fill="#666666" text-anchor="end" font-weight="normal">6,000</text>
+<line x1="56.00" y1="212.00" x2="436.00" y2="212.00" stroke="#cccccc" stroke-width="1.5"/>
+<rect x="77.00" y="68.45" width="34.00" height="143.55" rx="4.0" fill="#257de0"/>
+<text x="94.00" y="62.45" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" fill="#666666" text-anchor="middle" font-weight="normal">5,704</text>
+<text x="94.00" y="230.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="middle" font-weight="normal">1</text>
+<rect x="153.00" y="197.38" width="34.00" height="14.62" rx="4.0" fill="#257de0"/>
+<text x="170.00" y="191.38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" fill="#666666" text-anchor="middle" font-weight="normal">581</text>
+<text x="170.00" y="230.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="middle" font-weight="normal">2</text>
+<rect x="229.00" y="210.41" width="34.00" height="1.59" rx="4.0" fill="#257de0"/>
+<text x="246.00" y="204.41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" fill="#666666" text-anchor="middle" font-weight="normal">63</text>
+<text x="246.00" y="230.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="middle" font-weight="normal">3</text>
+<rect x="305.00" y="211.70" width="34.00" height="0.30" rx="4.0" fill="#257de0"/>
+<text x="322.00" y="205.70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" fill="#666666" text-anchor="middle" font-weight="normal">12</text>
+<text x="322.00" y="230.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="middle" font-weight="normal">4</text>
+<rect x="381.00" y="211.97" width="34.00" height="0.03" rx="4.0" fill="#257de0"/>
+<text x="398.00" y="205.97" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" fill="#666666" text-anchor="middle" font-weight="normal">1</text>
+<text x="398.00" y="230.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="middle" font-weight="normal">5</text>
+<text x="246.00" y="250.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#666666" text-anchor="middle" font-weight="normal">CEACAM8 counts in the cell</text>
+</svg>

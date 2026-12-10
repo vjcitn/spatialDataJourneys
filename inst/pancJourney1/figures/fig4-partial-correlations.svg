@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="206" viewBox="0 0 620 206">
+<rect width="620" height="206" fill="#ffffff"/>
+<text x="14.00" y="22.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.0" fill="#191919" text-anchor="start" font-weight="600">Partial correlation within epithelium, total counts held fixed</text>
+<text x="14.00" y="39.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">Spearman on log1p counts. Lower two pairs are co-expression controls.</text>
+<rect x="14.00" y="53.00" width="10.00" height="10.00" rx="2.0" fill="#f47230"/>
+<text x="29.00" y="61.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">CEACAM8 pair</text>
+<rect x="118.00" y="53.00" width="10.00" height="10.00" rx="2.0" fill="#257de0"/>
+<text x="133.00" y="61.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">control pair</text>
+<text x="164.00" y="90.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="end" font-weight="normal">CEACAM8 ~ CEACAM6</text>
+<rect x="174.00" y="79.00" width="359.53" height="16.00" rx="4.0" fill="#f47230"/>
+<text x="541.53" y="92.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">0.652</text>
+<text x="164.00" y="120.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="end" font-weight="normal">CEACAM1 ~ CEACAM6</text>
+<rect x="174.00" y="109.00" width="319.28" height="16.00" rx="4.0" fill="#257de0"/>
+<text x="501.28" y="122.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">0.579</text>
+<text x="164.00" y="150.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="end" font-weight="normal">EPCAM ~ CEACAM6</text>
+<rect x="174.00" y="139.00" width="135.65" height="16.00" rx="4.0" fill="#257de0"/>
+<text x="317.65" y="152.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">0.246</text>
+<text x="164.00" y="180.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="end" font-weight="normal">CEACAM8 ~ EPCAM</text>
+<rect x="174.00" y="169.00" width="109.73" height="16.00" rx="4.0" fill="#f47230"/>
+<text x="291.73" y="182.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">0.199</text>
+</svg>

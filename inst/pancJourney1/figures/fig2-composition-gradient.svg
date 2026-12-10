@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="196" viewBox="0 0 560 196">
+<rect width="560" height="196" fill="#ffffff"/>
+<text x="14.00" y="22.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.0" fill="#191919" text-anchor="start" font-weight="600">Composition either side of x = 5000 um</text>
+<text x="14.00" y="39.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">Percentage of fitted cells in each half of the section</text>
+<rect x="14.00" y="53.00" width="10.00" height="10.00" rx="2.0" fill="#257de0"/>
+<text x="29.00" y="61.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">Left half (x &lt; 5000)</text>
+<rect x="174.00" y="53.00" width="10.00" height="10.00" rx="2.0" fill="#f47230"/>
+<text x="189.00" y="61.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">Right half (x &gt; 5000)</text>
+<text x="164.00" y="99.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="end" font-weight="normal">B + Plasma + T cells</text>
+<rect x="176.00" y="79.00" width="227.92" height="16.00" rx="4.0" fill="#257de0"/>
+<text x="411.92" y="91.50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">30.8%</text>
+<rect x="176.00" y="99.00" width="85.84" height="16.00" rx="4.0" fill="#f47230"/>
+<text x="269.84" y="111.50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">11.6%</text>
+<text x="164.00" y="155.00" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.0" fill="#191919" text-anchor="end" font-weight="normal">Epithelium</text>
+<rect x="176.00" y="135.00" width="182.78" height="16.00" rx="4.0" fill="#257de0"/>
+<text x="366.78" y="147.50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">24.7%</text>
+<rect x="176.00" y="155.00" width="344.84" height="16.00" rx="4.0" fill="#f47230"/>
+<text x="528.84" y="167.50" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#666666" text-anchor="start" font-weight="normal">46.6%</text>
+</svg>
