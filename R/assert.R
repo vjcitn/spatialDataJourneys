@@ -1,0 +1,90 @@
+## ---------------------------------------------------------------------
+## Conventions, checked at function entry. This is the price of adding no
+## classes: validity is not enforced at construction, so each entry point
+## asserts what it needs and says plainly what is missing.
+## ---------------------------------------------------------------------
+
+.labelCol <- function(ref) {
+    lc <- S4Vectors::metadata(ref)$labelCol
+    if (is.null(lc))
+        stop("no labelCol in metadata(); build the reference with ",
+             "cellTypeReference() or seuratToReference()", call. = FALSE)
+    lc
+}
+
+.assertReference <- function(ref) {
+    if (!methods::is(ref, "SummarizedExperiment"))
+        stop("reference must be a SummarizedExperiment", call. = FALSE)
+    if (!"counts" %in% SummarizedExperiment::assayNames(ref))
+        stop("reference has no 'counts' assay", call. = FALSE)
+    lc <- .labelCol(ref)
+    if (!lc %in% colnames(SummarizedExperiment::colData(ref)))
+        stop("labelCol '", lc, "' is not a column of colData(reference)",
+             call. = FALSE)
+    m <- SummarizedExperiment::assay(ref, "counts")
+    if (is.null(rownames(m)) || is.null(colnames(m)))
+        stop("reference counts must have both dimnames; createRctd() ",
+             "rejects a matrix with NULL colnames", call. = FALSE)
+    lab <- SummarizedExperiment::colData(ref)[[lc]]
+    if (anyNA(lab))
+        stop("reference labels contain NA", call. = FALSE)
+    invisible(TRUE)
+}
+
+.assertSpatial <- function(x) {
+    if (!methods::is(x, "SpatialExperiment"))
+        stop("x must be a SpatialExperiment; use asSpatialExperiment() on a ",
+             "SpatialData store", call. = FALSE)
+    if (!"counts" %in% SummarizedExperiment::assayNames(x))
+        stop("x has no 'counts' assay", call. = FALSE)
+    if (is.null(colnames(x)))
+        stop("x must have colnames (cell identifiers)", call. = FALSE)
+    invisible(TRUE)
+}
+
+## The result of rctdSplitTiled() is a plain SpatialExperiment following a
+## convention rather than a subclass, so the audit functions check it here.
+.assertRctdSplit <- function(x, need_purified = FALSE) {
+    .assertSpatial(x)
+    cd <- SummarizedExperiment::colData(x)
+    want <- c("tile", "spot_class", "first_type", "weights")
+    miss <- setdiff(want, colnames(cd))
+    if (length(miss))
+        stop("colData(x) is missing ", paste(miss, collapse = ", "),
+             "; x does not look like rctdSplitTiled() output", call. = FALSE)
+    if (!is.matrix(cd$weights))
+        stop("colData(x)$weights must be a matrix column (cells x types)",
+             call. = FALSE)
+    if (need_purified && !"purified" %in% SummarizedExperiment::assayNames(x))
+        stop("x has no 'purified' assay; rerun with splitParams(run = TRUE)",
+             call. = FALSE)
+    invisible(TRUE)
+}
+
+.needPkg <- function(pkg, why) {
+    if (!requireNamespace(pkg, quietly = TRUE))
+        stop("package '", pkg, "' is required to ", why,
+             ". Install it and retry.", call. = FALSE)
+    invisible(TRUE)
+}
+
+## spacexr exists in two mutually incompatible versions: the GitHub
+## original (Reference/SpatialRNA/create.RCTD/run.RCTD) and the
+## Bioconductor fork (createRctd/runRctd, taking SummarizedExperiments).
+## Only the fork is supported, and the failure is worth naming precisely
+## because the two share a package name.
+.needSpacexrFork <- function() {
+    .needPkg("spacexr", "fit RCTD")
+    ex <- getNamespaceExports("spacexr")
+    if (!all(c("createRctd", "runRctd") %in% ex))
+        stop("the installed 'spacexr' does not export createRctd/runRctd. ",
+             "This package targets the Bioconductor fork; the GitHub version ",
+             "(dmcable/spacexr) uses create.RCTD/run.RCTD and a different ",
+             "argument set.", call. = FALSE)
+    invisible(TRUE)
+}
+
+.asDgC <- function(m) {
+    if (methods::is(m, "dgCMatrix")) return(m)
+    methods::as(methods::as(m, "CsparseMatrix"), "dgCMatrix")
+}
