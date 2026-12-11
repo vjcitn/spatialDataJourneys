@@ -30,7 +30,9 @@ the object carries no journey.
 m <- matrix(rpois(60, 3), 10, 6,
             dimnames = list(paste0("g", 1:10), paste0("c", 1:6)))
 ref <- cellTypeReference(m, rep(c("A", "B"), each = 3), source = "toy")
-#> Error in methods::as(m, "CsparseMatrix"): no method or default for coercing “matrix” to “CsparseMatrix”
 journey(ref)
-#> Error in h(simpleError(msg, call)): error in evaluating the argument 'x' in selecting a method for function 'metadata': object 'ref' not found
+#> DataFrame with 1 row and 3 columns
+#>                     time              step                 detail
+#>              <character>       <character>            <character>
+#> 1 2026-12-11T16:37:43-.. cellTypeReference source=toy; derivati..
 ```

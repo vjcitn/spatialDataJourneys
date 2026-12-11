@@ -1,37 +1,20 @@
 ---
-title: "A journey through a Xenium section"
+title: "A Xenium XOA 3.0 example, pancreatic cancer (PDAC)"
 output: BiocStyle::html_document
 vignette: >
-  %\VignetteIndexEntry{A journey through a Xenium section}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteIndexEntry{A Xenium XOA 3.0 example, pancreatic cancer (PDAC)}
+  %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
+format:
+  html:
+    toc: true
+    html-math-method: mathjax
 ---
 
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(eval = FALSE, collapse = TRUE, comment = "#>")
 ```
 
-# What this package is for
-
-A sequence of moves recurs whenever a single-cell resolution spatial
-experiment is typed against an external reference. Each move has a way of
-failing that the next move does not notice, and the failure surfaces as a
-plausible biological result rather than as an error. This package is that
-sequence, with the failures named.
-
-The moves, in order:
-
-1. read the store into a `SpatialExperiment`, in the right coordinate space
-2. assemble a reference, bound to how it was assembled
-3. check the reference against the panel *before* fitting
-4. deconvolve over tiles, resumably
-5. purify
-6. audit the result at the molecule level, then at the cell level
-
-Every step appends to one provenance log, the `journey`, carried in
-`metadata()`. There are no new classes: a reference is a
-`SummarizedExperiment`, a result is a `SpatialExperiment`, and the
-conventions each function needs are asserted at its entry.
 
 ```{r load}
 library(spatialDataJourneys)

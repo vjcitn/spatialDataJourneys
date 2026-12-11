@@ -1,6 +1,6 @@
 Package: spatialDataJourneys
 Title: Reproducible Journeys Through Spatial Transcriptomics Cell Typing
-Version: 0.0.1
+Version: 0.0.2
 Authors@R: person("Vincent", "Carey", email = "stvjc@channing.harvard.edu",
                   role = c("aut", "cre"))
 Description: Tools for a recurring sequence of moves in single-cell resolution
@@ -16,13 +16,13 @@ Depends: R (>= 4.4.0)
 Imports: methods, stats, utils, Matrix, S4Vectors, SummarizedExperiment,
     SingleCellExperiment, SpatialExperiment
 Suggests: spacexr, SPLIT, spatialdataR, SeuratObject, arrow, dplyr, BiocStyle,
-    testthat (>= 3.0.0), knitr, rmarkdown
+    testthat (>= 3.0.0), knitr, rmarkdown, quarto
 License: Artistic-2.0
 Encoding: UTF-8
 biocViews: Spatial, Transcriptomics, SingleCell, GeneExpression,
     QualityControl, Software
 RoxygenNote: 7.3.2
-VignetteBuilder: knitr
+VignetteBuilder: quarto
 Config/testthat/edition: 3
 URL: https://github.com/vjcitn/spatialDataJourneys
 BugReports: https://github.com/vjcitn/spatialDataJourneys/issues

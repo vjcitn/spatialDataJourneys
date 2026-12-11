@@ -5,12 +5,14 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>A journey through a Xenium section • spatialDataJourneys</title>
+<title>spatialData Journeys • spatialDataJourneys</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="A journey through a Xenium section">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><script src="spatialDataJourneys_files/libs/quarto-html/popper.min.js"></script><script src="spatialDataJourneys_files/libs/quarto-html/tippy.umd.min.js"></script><link href="spatialDataJourneys_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="spatialDataJourneys_files/libs/quarto-html/light-border.css" rel="stylesheet">
+<!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="spatialData Journeys">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -31,6 +33,12 @@
       <ul class="navbar-nav me-auto">
 <li class="active nav-item"><a class="nav-link" href="../articles/spatialDataJourneys.html">Get started</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
+<li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 3.0 example, pancreatic cancer (PDAC)</a></li>
+  </ul>
+</li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
@@ -42,169 +50,124 @@
 
 
   </div>
-</nav><div class="container template-article">
-
-
-
-
+</nav><div class="container template-quarto">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>A journey through a Xenium section</h1>
-            
-      
-      <small class="dont-index">Source: <a href="https://github.com/vjcitn/spatialDataJourneys/blob/HEAD/vignettes/spatialDataJourneys.Rmd"><code>vignettes/spatialDataJourneys.Rmd</code></a></small>
-      <div class="d-none name"><code>spatialDataJourneys.Rmd</code></div>
+      <h1>spatialData Journeys</h1>
+
+
+
+
+      <small class="dont-index">Source: <a href="https://github.com/vjcitn/spatialDataJourneys/blob/HEAD/vignettes/spatialDataJourneys.qmd"><code>vignettes/spatialDataJourneys.qmd</code></a></small>
+      <div class="d-none name"><code></code></div>
     </div>
 
-    
-    
-<div class="section level2">
-<h2 id="what-this-package-is-for">What this package is for<a class="anchor" aria-label="anchor" href="#what-this-package-is-for"></a>
+
+
+
+
+
+    <section class="section level2"><h2 id="what-this-package-is-for">What this package is for<a class="anchor" aria-label="anchor" href="#what-this-package-is-for"></a>
 </h2>
-<p>A sequence of moves recurs whenever a single-cell resolution spatial
-experiment is typed against an external reference. Each move has a way
-of failing that the next move does not notice, and the failure surfaces
-as a plausible biological result rather than as an error. This package
-is that sequence, with the failures named.</p>
-<p>The moves, in order:</p>
-<ol style="list-style-type: decimal">
-<li>read the store into a <code>SpatialExperiment</code>, in the right
-coordinate space</li>
-<li>assemble a reference, bound to how it was assembled</li>
+<p>“Journeys” are computations interwoven with interpretations.</p>
+<p>This package collects a few examples of spatial omics experiments and works through some generic and idiosyncratic tasks.</p>
+<p>In general, we will work from a Zarr store as can be consumed by the Bioconductor spatialdataR package.</p>
+<p>An example journey has steps</p>
+<ol type="1">
+<li>read the store into a <code>SpatialExperiment</code>, in the right coordinate space</li>
+<li>assemble a reference, bind relevant metadata</li>
 <li>check the reference against the panel <em>before</em> fitting</li>
-<li>deconvolve over tiles, resumably</li>
-<li>purify</li>
+<li>deconvolve over tiles allowing for restarts and assess quality of type assertion</li>
+<li>“purify” by eliminating evidently spurious attributions</li>
 <li>audit the result at the molecule level, then at the cell level</li>
 </ol>
-<p>Every step appends to one provenance log, the <code>journey</code>,
-carried in <code>metadata()</code>. There are no new classes: a
-reference is a <code>SummarizedExperiment</code>, a result is a
-<code>SpatialExperiment</code>, and the conventions each function needs
-are asserted at its entry.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/vjcitn/spatialDataJourneys">spatialDataJourneys</a></span><span class="op">)</span></span></code></pre></div>
+<p>Every step appends to one provenance log, the <code>journey</code>, carried in <code>metadata()</code>. There are no new classes: a reference is a <code>SummarizedExperiment</code>, a result is a <code>SpatialExperiment</code>, and the conventions each function needs are asserted at its entry.</p>
+</section><script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'light-border',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config);
+    }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script></main>
 </div>
-<div class="section level2">
-<h2 id="the-store">1. The store<a class="anchor" aria-label="anchor" href="#the-store"></a>
-</h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">spe</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/asSpatialExperiment.html">asSpatialExperiment</a></span><span class="op">(</span><span class="st">"XZARR"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/journey.html">journey</a></span><span class="op">(</span><span class="va">spe</span><span class="op">)</span></span></code></pre></div>
-<p>Coordinates are left in their intrinsic space. For a Xenium store the
-transformation to <code>"global"</code> is a scale of 4.706, which is
-<code>1 / 0.2125</code> – the reciprocal of the pixel size – so
-<code>"global"</code> is image pixels while the intrinsic coordinates
-are already microns. Applying it rescales every distance the fit depends
-on, silently. <code>CTunit()</code> does not help, since it returns the
-NGFF placeholder <code>"unit"</code>; the giveaway is the scale factor
-itself. <code>space = "global"</code> is therefore refused rather than
-warned about.</p>
-</div>
-<div class="section level2">
-<h2 id="the-reference">2. The reference<a class="anchor" aria-label="anchor" href="#the-reference"></a>
-</h2>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/seuratToReference.html">seuratToReference</a></span><span class="op">(</span><span class="st">"FullAtlas_3k_Geosketch.rds"</span>,</span>
-<span>                         labelCol <span class="op">=</span> <span class="st">"CellType1"</span>, drop_types <span class="op">=</span> <span class="st">"Endocrine"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/journey.html">journey</a></span><span class="op">(</span><span class="va">ref</span><span class="op">)</span></span></code></pre></div>
-<p>Two traps here. An <code>SCTransform</code>’d object usually never
-had <code>NormalizeData</code> run on its RNA assay, so its
-<code>data</code> layer may simply <em>be</em> the counts; inverting a
-normalisation that never happened gives values around <code>e^42</code>,
-which passes every downstream check. And an object often carries several
-label columns at different granularities – <code>CellType1</code> and
-<code>cell_type1</code> were not the same thing in the reference above –
-so <code>labelCol</code> has no default.</p>
-</div>
-<div class="section level2">
-<h2 id="before-fitting">3. Before fitting<a class="anchor" aria-label="anchor" href="#before-fitting"></a>
-</h2>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/validateReference.html">validateReference</a></span><span class="op">(</span><span class="va">ref</span>, panel <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">spe</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/auditPanelCoverage.html">auditPanelCoverage</a></span><span class="op">(</span><span class="va">ref</span>, panel <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">spe</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code>validateReference</code> is the cheapest insurance in the
-package. A reference restricted to a targeted panel has per-cell totals
-one to two orders of magnitude below its whole-transcriptome totals, so
-a depth threshold chosen for the latter removes most of it. The
-resulting “need a minimum of N cells for each cell type” error appears
-when the first tile is fitted, which can be twenty minutes in; here it
-appears in seconds, with a table of what each threshold costs.</p>
-<p><code>auditPanelCoverage</code> answers a different question: which
-cell types the panel can distinguish at all. Types ranking lowest will
-still be called – deconvolution assigns every cell to something – but
-their abundances should not be interpreted.</p>
-</div>
-<div class="section level2">
-<h2 id="and-5--fit-and-purify">4 and 5. Fit and purify<a class="anchor" aria-label="anchor" href="#and-5--fit-and-purify"></a>
-</h2>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rctdSplitTiled.html">rctdSplitTiled</a></span><span class="op">(</span><span class="va">spe</span>, <span class="va">ref</span>,</span>
-<span>                      tiles <span class="op">=</span> <span class="fu"><a href="../reference/tileGrid.html">tileGrid</a></span><span class="op">(</span><span class="fl">6L</span>, <span class="fl">4L</span><span class="op">)</span>,</span>
-<span>                      rctd  <span class="op">=</span> <span class="fu"><a href="../reference/rctdParams.html">rctdParams</a></span><span class="op">(</span>ref_UMI_min <span class="op">=</span> <span class="fl">25</span><span class="op">)</span>,</span>
-<span>                      split <span class="op">=</span> <span class="fu"><a href="../reference/splitParams.html">splitParams</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>                      cache <span class="op">=</span> <span class="fu"><a href="../reference/tileCache.html">tileCache</a></span><span class="op">(</span><span class="st">"cache"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">metadata</span><span class="op">(</span><span class="va">res</span><span class="op">)</span><span class="op">$</span><span class="va">tiles</span></span></code></pre></div>
-<p>Tiling is not an optimisation. Peak memory scales with cells per
-worker, not with the number of workers: eight workers on tiles of around
-10,000 cells reached 25 GB resident on a 32 GB machine and began
-thrashing, while two workers peaked at 2 GB. Hence
-<code>max_cores = 2</code> as a default.</p>
-<p>Each tile is written with write-then-rename and skipped on re-run, so
-a multi-hour fit survives interruption. The per-tile <code>sigma</code>
-is captured from both output streams, because the fitting code reports
-it there and never in the returned object.</p>
-</div>
-<div class="section level2">
-<h2 id="auditing">6. Auditing<a class="anchor" aria-label="anchor" href="#auditing"></a>
-</h2>
-<p>Molecule level first, because it can disqualify a gene before any
-cell-level conclusion rests on it.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">pq</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/panelQC.html">panelQC</a></span><span class="op">(</span><span class="st">"XZARR/points/transcripts/points.parquet"</span><span class="op">)</span></span>
-<span><span class="fu">metadata</span><span class="op">(</span><span class="va">pq</span><span class="op">)</span><span class="op">$</span><span class="va">control_classes</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">pq</span>, <span class="op">!</span><span class="va">is_control</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="va">flags</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Two statistics here earn their place. When the negative control
-classes – probe, codeword and unassigned-codeword – agree on per-feature
-counts, background is decoding noise spread evenly across codewords
-rather than non-specific binding to tissue. And <code>mean_nd</code>,
-the mean distance from a molecule to the nearest nucleus, separates a
-gene whose counts land in the cell that expressed it from one whose
-counts land in whatever segmentation mask claimed the territory.</p>
-<p>That second statistic has a matching test. Given any cell subset that
-looks enriched for something, ask whether its enrichment across all
-genes tracks how badly each gene localises:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ag</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ambientGradedEnrichment.html">ambientGradedEnrichment</a></span><span class="op">(</span><span class="va">res</span>, cells <span class="op">=</span> <span class="va">suspect</span>, localization <span class="op">=</span> <span class="va">pq</span><span class="op">)</span></span>
-<span><span class="fu">metadata</span><span class="op">(</span><span class="va">ag</span><span class="op">)</span><span class="op">$</span><span class="va">rho</span></span>
-<span><span class="fu">metadata</span><span class="op">(</span><span class="va">ag</span><span class="op">)</span><span class="op">$</span><span class="va">interpretation</span></span></code></pre></div>
-<p>A strong positive association means the subset consists of masks that
-over-capture ambient material, and that its apparent markers are the
-panel’s leakiest genes. In the section this package was written from, a
-population of 6,361 cells with a coherent three-gene granulocyte
-signature, elevated two- to threefold with sequencing depth controlled
-exactly, returned rho = 0.57 across 299 genes – the signature was
-localisation, not cell identity.</p>
-<p>Then cell level.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/cellTypeQC.html">cellTypeQC</a></span><span class="op">(</span><span class="va">res</span>, markers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>B.Cells <span class="op">=</span> <span class="st">"MS4A1"</span>, Epithelium <span class="op">=</span> <span class="st">"EPCAM"</span>,</span>
-<span>                               T.Cells <span class="op">=</span> <span class="st">"CD3E"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">pa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/purificationAudit.html">purificationAudit</a></span><span class="op">(</span><span class="va">res</span>, <span class="va">ref</span><span class="op">)</span></span>
-<span><span class="fu">metadata</span><span class="op">(</span><span class="va">pa</span><span class="op">)</span><span class="op">$</span><span class="va">retained_in_own_type_bins</span></span>
-<span><span class="fu">metadata</span><span class="op">(</span><span class="va">pa</span><span class="op">)</span><span class="op">$</span><span class="va">destroyed</span></span></code></pre></div>
-<p><code>purificationAudit</code> separates two outcomes that an overall
-removal fraction conflates. Counts removed from cells where a gene does
-not belong is purification working; counts removed from cells where it
-does belong is a gene being destroyed. Genes divide sharply rather than
-continuously between the two, and the destroyed set is worth reading
-directly: a gene removed everywhere is one that was never
-majority-weight in any cell type, which is the signature of a probe
-whose signal does not belong to the cells carrying it.</p>
-</div>
-  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
-    </nav></aside>
-</div>
-
 
 
     <footer><div class="pkgdown-footer-left">
