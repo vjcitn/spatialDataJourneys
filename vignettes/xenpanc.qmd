@@ -60,6 +60,15 @@ itself. No transformation is applied.
 
 # 2. The reference
 
+`FullAtlas_3k_Geosketch.rds` is the authors' 3,000-cell geosketch of the
+training set of the PDAC single-cell atlas of Oh et al. (2023, *Nature
+Communications* 14, 5226) -- not, despite its name, of the whole atlas --
+downloaded from the Google Drive folder linked from the atlas's repository,
+<https://github.com/rmoffitt/scOh>. Most of its cells come from the Peng
+PDAC data, with smaller contributions from three other studies.
+`inst/scripts/make-reference.md` records its checksum, contents and what is
+not recorded about how it was made.
+
 ```{r ref}
 ref <- seuratToReference("FullAtlas_3k_Geosketch.rds",
                          labelCol = "CellType1", drop_types = "Endocrine")

@@ -6,7 +6,8 @@
 * `xenpancStore()`: the vignette's PDAC store, `XZARR`, from the Open
   Storage Network (2.0 GB zip, MD5-checked) via `cachedZarrStore()`.
 * `inst/scripts/make-XZARR.md` records the provenance of the `XZARR` store
-  used by the `xenpanc` vignette.
+  used by the `xenpanc` vignette, and `inst/scripts/make-reference.md` that
+  of its reference, `FullAtlas_3k_Geosketch.rds`.
 * Matrix's coerce methods are imported, so a base-matrix reference converts
   to `dgCMatrix` in a fresh session rather than failing with "no method or
   default for coercing".
