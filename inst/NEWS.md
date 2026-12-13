@@ -1,5 +1,12 @@
 # spatialDataJourneys 0.0.3
 
+* `cachedZarrStore(url, md5 =)`: downloads a zipped Zarr store into a
+  BiocFileCache once, unzips it beside the archive on first use, and returns
+  the store's path. BiocFileCache is in Suggests.
+* `xenpancStore()`: the vignette's PDAC store, `XZARR`, from the Open
+  Storage Network (2.0 GB zip, MD5-checked) via `cachedZarrStore()`.
+* `inst/scripts/make-XZARR.md` records the provenance of the `XZARR` store
+  used by the `xenpanc` vignette.
 * Matrix's coerce methods are imported, so a base-matrix reference converts
   to `dgCMatrix` in a fresh session rather than failing with "no method or
   default for coercing".

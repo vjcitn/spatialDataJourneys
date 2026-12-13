@@ -22,9 +22,22 @@ library(spatialDataJourneys)
 
 # 1. The store
 
+`XZARR` is a SpatialData Zarr store made from 10x Genomics' public Xenium
+dataset of FFPE human ductal adenocarcinoma, run on the Human Immuno-Oncology
+Profiling Panel. The full output bundle, about 9.2 GB, was converted with
+the Xenium reader of scverse spatialdata-io (0.7.2, spatialdata 0.9.1a1).
+`inst/scripts/make-XZARR.md` records the source URL, the conversion, what
+the store says about itself, and what was not recorded.
+
+`xenpancStore()` fetches the zipped store (2.0 GB) from the Open Storage
+Network, with no egress charge, caches it with BiocFileCache, unzips it there
+on first use and returns its path. It checks the archive's MD5. Later calls
+reuse the cache.
+
 ```{r read}
 library(spatialdataR)
-sd <- readSpatialData("XZARR", images = FALSE, labels = FALSE,
+xzarr <- xenpancStore()
+sd <- readSpatialData(xzarr, images = FALSE, labels = FALSE,
                       shapes = FALSE, points = FALSE)
 spe <- table(sd)
 spe
@@ -298,7 +311,7 @@ Molecule level first, because it can disqualify a gene before any
 cell-level conclusion rests on it.
 
 ```{r panelqc}
-pq <- panelQC("XZARR/points/transcripts/points.parquet")
+pq <- panelQC(file.path(xzarr, "points/transcripts/points.parquet"))
 metadata(pq)$control_classes
 subset(pq, !is_control & nzchar(flags))
 ```
