@@ -18,7 +18,9 @@ when fewer.}
 \item{ncomp}{number of components to keep.}
 
 \item{name}{name of the \code{colData} column and \code{metadata} entry;
-use different names to keep several views side by side.}
+use different names to keep several views side by side. An earlier
+PCA of the same name is replaced; any other column of that name,
+including the cell-type labels, is an error.}
 }
 \value{
 \code{ref}, with the components added; see Details.

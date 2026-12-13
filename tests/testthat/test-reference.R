@@ -85,3 +85,15 @@ test_that("referencePCA separates types, keeps views apart, and NAs empty cells"
     expect_match(journey(ref)$detail[nrow(journey(ref))], "5 of 6 supplied")
     expect_equal(ncol(ref[, 1:10]$PCA), 3L)  # subsets with the reference
 })
+
+test_that("referencePCA replaces an earlier PCA but not labels or other columns", {
+    d <- mkref(ncell = 60, ntype = 2)
+    ref <- cellTypeReference(d$m, d$lab, source = "toy")
+    ref <- referencePCA(ref, ncomp = 3)
+    ref <- referencePCA(ref, ncomp = 2)
+    expect_equal(ncol(ref$PCA), 2L)
+    lc <- S4Vectors::metadata(ref)$labelCol
+    expect_error(referencePCA(ref, name = lc), "cell-type labels")
+    SummarizedExperiment::colData(ref)$other <- 1
+    expect_error(referencePCA(ref, name = "other"), "already has a column")
+})

@@ -1,5 +1,11 @@
 # spatialDataJourneys 0.0.3
 
+* Matrix's coerce methods are imported, so a base-matrix reference converts
+  to `dgCMatrix` in a fresh session rather than failing with "no method or
+  default for coercing".
+* `referencePCA(name =)` refuses a name already used by the cell-type
+  labels or any other non-PCA `colData` column; an earlier PCA of the same
+  name is still replaced.
 * No coercion step. `asSpatialExperiment()` is removed. `rctdSplitTiled()`
   and the audit functions take `table()` of a SpatialData object directly --
   with spatialdataR 1.0.0 a SingleCellExperiment, counts in assay `"X"`,

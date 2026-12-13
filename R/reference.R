@@ -272,7 +272,9 @@ referenceMeans <- function(ref, genes = NULL,
 #'   when fewer.
 #' @param ncomp number of components to keep.
 #' @param name name of the \code{colData} column and \code{metadata} entry;
-#'   use different names to keep several views side by side.
+#'   use different names to keep several views side by side. An earlier
+#'   PCA of the same name is replaced; any other column of that name,
+#'   including the cell-type labels, is an error.
 #' @return \code{ref}, with the components added; see Details.
 #' @examples
 #' m <- matrix(rpois(600, 3), 30, 20,
@@ -286,6 +288,14 @@ referenceMeans <- function(ref, genes = NULL,
 referencePCA <- function(ref, genes = NULL, ntop = 2000L, ncomp = 20L,
                          name = "PCA") {
     .assertReference(ref)
+    ## a column of this name is replaced only if it is an earlier PCA
+    lc <- S4Vectors::metadata(ref)$labelCol
+    if (identical(name, lc) ||
+        (name %in% colnames(SummarizedExperiment::colData(ref)) &&
+         !name %in% names(S4Vectors::metadata(ref)$pca)))
+        stop("colData(ref) already has a column '", name, "'",
+             if (identical(name, lc)) ", the cell-type labels", "",
+             "; choose another name", call. = FALSE)
     m <- .asDgC(SummarizedExperiment::assay(ref, "counts"))
     n_absent <- 0L
     if (!is.null(genes)) {

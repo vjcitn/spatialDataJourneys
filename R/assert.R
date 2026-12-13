@@ -122,6 +122,11 @@
     invisible(TRUE)
 }
 
+## Coercion from a base matrix needs Matrix's coerce methods, which exist
+## only once Matrix's namespace is loaded; importing them guarantees that.
+#' @importClassesFrom Matrix CsparseMatrix dgCMatrix
+#' @importMethodsFrom Matrix coerce
+#' @noRd
 .asDgC <- function(m) {
     if (methods::is(m, "dgCMatrix")) return(m)
     methods::as(methods::as(m, "CsparseMatrix"), "dgCMatrix")
