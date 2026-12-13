@@ -61,3 +61,27 @@ test_that("auditPanelCoverage orders the least supported type first", {
     expect_true(!is.unsorted(a$genes_specific))
     expect_true(all(a$depth_ratio <= 1 + 1e-9))
 })
+
+test_that("referencePCA separates types, keeps views apart, and NAs empty cells", {
+    d <- mkref(ncell = 60, ntype = 2)
+    d$m[1:5, d$lab == "T1"] <- d$m[1:5, d$lab == "T1"] + 30
+    d$m[6:10, 1] <- 0                       # no counts in the "panel"
+    ref <- cellTypeReference(d$m, d$lab, source = "toy")
+    ref <- referencePCA(ref, ncomp = 3)
+    ref <- referencePCA(ref, genes = c(paste0("g", 6:10), "absent"),
+                        ncomp = 2, name = "PCA_panel")
+    cd <- SummarizedExperiment::colData(ref)
+    expect_equal(dim(cd$PCA), c(ncol(ref), 3L))
+    expect_equal(dim(cd$PCA_panel), c(ncol(ref), 2L))
+    lab <- cd[[1]]
+    expect_gt(abs(mean(cd$PCA[lab == "T1", 1]) - mean(cd$PCA[lab == "T2", 1])),
+              5 * stats::sd(cd$PCA[lab == "T2", 1]))
+    expect_true(all(is.na(cd$PCA_panel[1, ])))
+    expect_false(anyNA(cd$PCA))
+    md <- S4Vectors::metadata(ref)$pca
+    expect_named(md, c("PCA", "PCA_panel"))
+    expect_equal(md$PCA_panel$genes, paste0("g", 6:10))
+    expect_equal(sum(journey(ref)$step == "referencePCA"), 2L)
+    expect_match(journey(ref)$detail[nrow(journey(ref))], "5 of 6 supplied")
+    expect_equal(ncol(ref[, 1:10]$PCA), 3L)  # subsets with the reference
+})

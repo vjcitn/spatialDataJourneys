@@ -19,3 +19,12 @@ Each tile is written with write-then-rename, so a process killed
 mid-write cannot leave a truncated file that the resume logic would
 mistake for a finished tile.
 }
+\details{
+The SPLIT result is cached under a name derived from a digest of
+everything passed to SPLIT -- counts, weights, reference means, primary
+types and \code{\link{splitParams}} -- so changing any of them computes
+a new entry rather than returning a stale one; the entry name is in the
+journey. The tile grid, per-tile RCTD fits and pooled fit are cached by
+name only: after changing the reference, \code{\link{rctdParams}} or
+the tiling, use a new \code{dir} or \code{resume = FALSE}.
+}

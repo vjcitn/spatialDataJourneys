@@ -2,12 +2,14 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.1, pre-first-build.
+Started 2026-12-10. Version 0.0.3.
 
 ## Design constraints, already decided — do not relitigate
 
 - **Zero new S4 classes.** A reference is a plain `SummarizedExperiment`;
-  a result is a plain `SpatialExperiment`; parameter objects are S3 lists.
+  a result is the input section with columns added, in whatever class
+  `table()` of the SpatialData object returned (with spatialdataR 1.0.0, a
+  `SingleCellExperiment`); parameter objects are S3 lists.
   Validity lives in entry-point assertions (`R/assert.R`), not in
   `setValidity`. If a class seems necessary, say why rather than adding one.
 - **One provenance mechanism.** `metadata(x)$journey`, a DataFrame appended
@@ -15,7 +17,7 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   object calls `.step()` exactly once, where its decisions are known.
   Nothing else records provenance.
 - **Deconvolution weights live in a `colData` matrix column**, not a slot,
-  so subsetting is inherited from `SpatialExperiment` and no `[` method is
+  so subsetting is inherited from the container class and no `[` method is
   needed. Keep it that way.
 - RCTD and SPLIT are in `Suggests`, not `Imports`: SPLIT is GitHub-only.
   Runtime availability is checked by `.needPkg()` / `.needSpacexrFork()`.
@@ -52,8 +54,13 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   transform to `"global"` is 4.706 = 1/0.2125, the reciprocal of the pixel
   size, so `"global"` is image pixels. Do not call `transform()`.
   `CTunit()` returns the NGFF placeholder `"unit"` and is no guide.
-- **A Zarr table's assay often arrives unnamed**, so `assay(x, "counts")`
-  fails until it is named. Handled in `asSpatialExperiment()`.
+- **The section is `table(sd)` itself, never coerced.** With spatialdataR
+  1.0.0 it is a `SingleCellExperiment`, not a SpatialExperiment: counts in
+  assay `"X"` (named, not unnamed), coordinates in `reducedDim "spatial"`,
+  11 colData columns, no control features among its 380 rows.
+  `.countsName()` / `.coordsOf()` in `R/assert.R` resolve these; results
+  keep the input's class (`x[g, cells]` plus columns). `asSpatialExperiment()`
+  was removed on 2026-12-11 by decision — do not reintroduce a coercion step.
 - **spatialdataR 1.0.0 has no write path.** `setTable()` adds a table to an
   in-memory `SpatialData`; persisting to Zarr would need Rarr/ZarrArray
   plus anndataR by hand. Treat that as a separate project. Vince is a
@@ -76,8 +83,20 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   undocumented floor of ~12 cells per type independent of
   `ref_n_cells_min` — exposed as `hard_floor` in `validateReference()`,
   which is an empirical observation and may be version-dependent.
-- **RCTD reports `sigma` on stdout or stderr depending on build, never in
-  the returned object.** `.runWithSigma()` captures both streams.
+- **RCTD's sigma is in the returned object** at
+  `metadata(rr)$internal_vars$sigma`; `.runWithSigma()` reads it there and
+  cross-checks the console log, which builds print to stdout or stderr.
+- **RCTD is nondeterministic**: `chooseSigmaC` draws `N_fit = 1000` cells
+  with an unseeded `sample()`. Never call `set.seed()` inside package
+  functions -- the user seeds before the call; document every stochastic
+  step explicitly in roxygen and vignettes. Unseeded reruns: same sigma in
+  9/24 tiles (0 cells changed), 0.01-0.06 apart in 15 (389 cells changed).
+  Restoring a saved `.Random.seed` is fine and wanted: wherever recoverable
+  state is cached, save `.Random.seed` with it and restore it on resume, so
+  an interrupted run reproduces an uninterrupted one.
+- **Lock screen sleeps this Mac** (`pmset sleep 1` on AC, display off on
+  lock). Run long fits under `caffeinate -i`; `runRctd` timings include
+  sleep otherwise.
 
 ## State of the code
 
@@ -98,10 +117,15 @@ Then the end-to-end check is reproducing the prior manual run: `XZARR`
 store, `FullAtlas_3k_Geosketch.rds` reference, `CellType1` labels,
 `Endocrine` dropped, `ref_UMI_min = 25`, `ref_n_cells_min = 10`, 6x4 tiles.
 Expected: 217,244 of 235,099 cells fitted, 25,043 rejected, 177,915
-singlet; Epithelium 89,322 / Fibroblast 55,581 / Myeloid 29,023 / T.Cells
+singlet; `first_type` over all fitted cells (not singlets): Epithelium 89,322 / Fibroblast 55,581 / Myeloid 29,023 / T.Cells
 14,899 / Plasma 10,600 / B.Cells 10,210 / Endothelium 7,609. SPLIT retains
 79.8% of counts, preserves 368 of 375 genes exactly in their own type and
-destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8).
+destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8). Those SPLIT figures
+purified every fitted cell; with the default
+`splitParams(cell_classes = c("singlet", "doublet_certain"))` 186,093 cells
+are purified and 85.4% of counts retained overall (84.3% on the purified
+cells, 84.2% for the old run on the same cells). Reproduced 2026-12-12 in
+`../run_0.0.3/` (0.0.3, unseeded): within RCTD's sampling noise.
 
 ## Open items
 
@@ -112,7 +136,6 @@ destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8).
   consistent with the roxygen blocks; roxygenise will regenerate it.
 - No vignette build has been attempted (`vignettes/spatialDataJourneys.Rmd`,
   all chunks `eval = FALSE`).
-- `git init` has not been run.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.

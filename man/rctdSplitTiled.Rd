@@ -16,8 +16,9 @@ rctdSplitTiled(
 )
 }
 \arguments{
-\item{x}{a \linkS4class{SpatialExperiment}, as from
-\code{\link{asSpatialExperiment}}.}
+\item{x}{the section: a \linkS4class{SingleCellExperiment} such as
+\code{table()} of a \code{SpatialData} object, or a
+\linkS4class{SpatialExperiment}.}
 
 \item{reference}{a reference from \code{\link{cellTypeReference}}.}
 
@@ -36,7 +37,7 @@ one that surfaces in seconds.}
 \item{verbose}{report progress and resident memory per tile.}
 }
 \value{
-A \linkS4class{SpatialExperiment}; see Details.
+An object of the class of \code{x}; see Details.
 }
 \description{
 Fits RCTD tile by tile, pools the tiles, and optionally purifies the
@@ -44,14 +45,41 @@ pooled result with SPLIT. Each tile is cached on completion, so a run
 interrupted at any point resumes without recomputing finished work.
 }
 \details{
-The result is a plain \linkS4class{SpatialExperiment} following a
-convention rather than a new class: assays \code{counts} and (when
-purification ran) \code{purified}; \code{colData} columns \code{tile},
+The section is used as it comes, typically \code{table(sd)} for a
+\code{SpatialData} object \code{sd}: a \linkS4class{SingleCellExperiment}
+whose counts are assay \code{"X"} and whose cell coordinates are
+\code{reducedDim(, "spatial")}. A \linkS4class{SpatialExperiment} with
+a \code{counts} assay and \code{spatialCoords} works equally. No
+conversion step is needed or wanted.
+
+\strong{Coordinate space.} Coordinates are used as the object carries
+them. For a Xenium table they are in the intrinsic space, which is
+already microns. The store's transformation to \code{"global"} is a
+scale of 4.706, \code{1 / 0.2125}, the reciprocal of the pixel size, so
+\code{"global"} is image pixels; applying it would rescale every
+distance, so it is not applied. \code{CTunit()} returns the NGFF
+placeholder \code{"unit"} and is no guide.
+
+The result is the input object, of the same class, restricted to the
+fitted cells and the genes shared with the reference, following a
+convention rather than a new class: the input's assays and
+\code{colData} are kept, a \code{purified} assay is added when
+purification ran, and \code{colData} gains columns \code{tile},
 \code{spot_class}, \code{first_type}, \code{second_type},
 \code{split_applied}, and \code{weights} as a cells-by-types matrix
-column, which inherits subsetting for free. Per-tile diagnostics are in
-\code{metadata(x)$tiles} and the reference's own history in
-\code{metadata(x)$reference_journey}.
+column, which inherits subsetting for free. RCTD's other per-cell
+outputs are kept alongside, prefixed \code{rctd_}: \code{first_class},
+\code{second_class}, \code{conv_all}, \code{conv_doublet},
+\code{min_score}, \code{singlet_score}, and the matrix columns
+\code{weights_full} and \code{weights_unconfident}.
+
+Per-tile diagnostics -- cells, timings, \code{sigma}, where sigma was
+read from, and peak memory -- are in \code{metadata(x)$tiles}. Per-tile
+RCTD state is in \code{metadata(x)$rctd_tiles}, a list by tile of
+\code{config}, \code{proportions} (the fitted platform effect),
+\code{gene_list_reg}, \code{gene_list_bulk}, \code{cell_type_info}
+and \code{log}, RCTD's console output including the sigma search. The
+reference's own history is in \code{metadata(x)$reference_journey}.
 
 Only fitted cells are returned; cells the fit rejected for depth are
 absent, and their number is recorded in the journey. Where purification
@@ -59,4 +87,29 @@ was restricted by \code{splitParams(cell_classes=)}, cells outside those
 classes carry their raw counts in the \code{purified} assay and
 \code{split_applied} is \code{FALSE}, so no cell silently acquires a
 purified profile it never received.
+
+\strong{This function is not deterministic.} RCTD (spacexr's
+\code{chooseSigmaC}) estimates each tile's \code{sigma} from a random
+sample of \code{N_fit = 1000} cells, drawn with \code{sample()} from the
+caller's random number stream. A different sample can select a
+different \code{sigma}, hence a different likelihood table, and cells
+near a decision boundary change \code{spot_class} or \code{first_type};
+SPLIT, being deterministic given the weights, inherits the change. On
+the 24-tile PDAC section, two unseeded runs chose the same \code{sigma}
+in 9 tiles, where no cell changed class, and \code{sigma}s 0.01--0.06
+apart in 15, where 389 of 217,244 cells did. This function does not
+set a seed. To reproduce a result, call \code{set.seed()} immediately
+before \code{rctdSplitTiled()}; the seed then belongs in your script,
+next to the call.
+
+\strong{Interrupted runs stay reproducible.} Tiles draw from the stream
+in order, so each cached tile also saves \code{.Random.seed} as its fit
+left it. On resume, before fitting the first tile not in the cache,
+the state saved by the tile before it is restored, and when every tile
+is cached the last tile's state is restored before returning. A run
+that is interrupted and resumed therefore gives the same result, and
+leaves the stream in the same place, as one that was not, whatever the
+stream was doing in between. This restores the state your seed
+produced; it does not choose a seed. Tile files written before 0.0.3
+carry no state; resuming past them warns, and the journey says so.
 }

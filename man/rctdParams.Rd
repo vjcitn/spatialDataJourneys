@@ -52,4 +52,8 @@ peaked at 2 GB and finished in 2.6 minutes per tile.
 \code{ref_UMI_min} has no safe default, because the right value depends
 on how much of the reference the panel covers. Check it with
 \code{\link{validateReference}} rather than trusting any number here.
+
+None of these parameters makes the fit deterministic: RCTD samples
+cells at random to choose \code{sigma}. Set a seed before calling
+\code{\link{rctdSplitTiled}} to reproduce a result; see its Details.
 }
