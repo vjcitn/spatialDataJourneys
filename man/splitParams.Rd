@@ -18,9 +18,17 @@ deconvolution result without a \code{purified} assay.}
 
 \item{remove_residual_contamination}{see above.}
 
-\item{cell_classes}{spot classes to purify. Restricting to confidently
-classified cells avoids the warning raised when weights do not sum to
-one; \code{NULL} purifies everything that was fitted.}
+\item{cell_classes}{spot classes to purify, from RCTD's
+\code{"singlet"}, \code{"doublet_certain"},
+\code{"doublet_uncertain"} and \code{"reject"}. The default purifies
+only cells whose composition RCTD is confident of. Add
+\code{"doublet_uncertain"} to purify those too, accepting that their
+second type, and so what is subtracted, may be wrong. \code{"reject"}
+cells have all-zero weights, and SPLIT empties rather than purifies
+them (0.3\% of counts kept on the PDAC section), so including them, or
+passing \code{NULL} for every fitted cell, is rarely wanted. Cells
+outside these classes keep raw counts, with \code{split_applied =
+FALSE}.}
 
 \item{belonging_threshold}{passed through when non-\code{NULL}.}
 
@@ -37,4 +45,15 @@ three decimal places -- and its apparent removal came entirely from
 doublets. With it \code{TRUE}, contamination in singlets goes to
 exactly zero while genes that are genuine in their own cell type are
 preserved bit-identically.
+}
+\details{
+\strong{Weight sums.} SPLIT 0.3.0 warns "Some deconvolution weights do
+not sum to 1." whenever any row sum differs from 1 at all
+(\code{method_agnostic_purification.R}, line 186), so floating-point
+rounding of order \code{1e-16} triggers it on a few hundred cells of a
+typical section. \code{\link{rctdSplitTiled}} checks the weights it passes
+with tolerance \code{sqrt(.Machine$double.eps)}. If no cell exceeds it,
+SPLIT's warning, and only that warning, is muffled. If any does, the
+package warns with the count and largest deviation, and SPLIT's own
+warning is let through as well. The count is recorded in the journey.
 }

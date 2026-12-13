@@ -31,21 +31,59 @@
     invisible(TRUE)
 }
 
-.assertSpatial <- function(x) {
-    if (!methods::is(x, "SpatialExperiment"))
-        stop("x must be a SpatialExperiment; use asSpatialExperiment() on a ",
-             "SpatialData store", call. = FALSE)
-    if (!"counts" %in% SummarizedExperiment::assayNames(x))
-        stop("x has no 'counts' assay", call. = FALSE)
+## The section is taken as it comes out of a SpatialData store's table --
+## a SingleCellExperiment from spatialdataR, or a SpatialExperiment from
+## elsewhere -- and not converted. These two resolve where its counts and
+## coordinates are. A table read from Zarr names its assay "X" and keeps
+## its coordinates in reducedDim "spatial", as AnnData does.
+.countsName <- function(x) {
+    an <- SummarizedExperiment::assayNames(x)
+    hit <- intersect(c("counts", "X"), an)
+    if (length(hit)) return(hit[1])
+    if (length(SummarizedExperiment::assays(x)) && !length(an))
+        stop("x has unnamed assays; name the counts, e.g. ",
+             "assayNames(x)[1] <- \"counts\"", call. = FALSE)
+    stop("x has no 'counts' or 'X' assay; assays are: ",
+         paste(an, collapse = ", "), call. = FALSE)
+}
+
+## Coordinates are used in whatever space the object carries them. For a
+## Xenium table that is the intrinsic space, already microns; the store's
+## transformation to "global" is a scale of 1/0.2125 = 4.706, i.e. image
+## pixels, and is deliberately not applied.
+.coordsOf <- function(x, dimred = "spatial") {
+    xy <- NULL
+    if (methods::is(x, "SpatialExperiment") &&
+        ncol(SpatialExperiment::spatialCoords(x)) >= 2L) {
+        xy <- SpatialExperiment::spatialCoords(x)
+        src <- "spatialCoords"
+    } else if (dimred %in% SingleCellExperiment::reducedDimNames(x)) {
+        xy <- SingleCellExperiment::reducedDim(x, dimred)
+        src <- sprintf("reducedDim '%s'", dimred)
+    }
+    if (is.null(xy) || ncol(xy) < 2L)
+        stop("x carries no cell coordinates: neither spatialCoords() nor ",
+             "a reducedDim named '", dimred, "'", call. = FALSE)
+    xy <- as.matrix(xy)[, 1:2, drop = FALSE]
+    dimnames(xy) <- list(colnames(x), c("x", "y"))
+    structure(xy, source = src)
+}
+
+.assertCells <- function(x) {
+    if (!methods::is(x, "SingleCellExperiment"))
+        stop("x must be a SingleCellExperiment or SpatialExperiment, such ",
+             "as table() of a SpatialData object", call. = FALSE)
+    .countsName(x)
     if (is.null(colnames(x)))
         stop("x must have colnames (cell identifiers)", call. = FALSE)
     invisible(TRUE)
 }
 
-## The result of rctdSplitTiled() is a plain SpatialExperiment following a
-## convention rather than a subclass, so the audit functions check it here.
+## The result of rctdSplitTiled() is the input object with columns added,
+## following a convention rather than a subclass, so the audit functions
+## check it here.
 .assertRctdSplit <- function(x, need_purified = FALSE) {
-    .assertSpatial(x)
+    .assertCells(x)
     cd <- SummarizedExperiment::colData(x)
     want <- c("tile", "spot_class", "first_type", "weights")
     miss <- setdiff(want, colnames(cd))

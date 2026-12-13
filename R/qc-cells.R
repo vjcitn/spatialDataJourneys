@@ -80,14 +80,16 @@ auditPanelCoverage <- function(reference, panel, specificity_fold = 3,
 #' @param by optional grouping of cells, length \code{ncol(x)}, for a
 #'   composition breakdown -- a spatial partition, a tile, an annotated
 #'   region.
-#' @param assay assay to take marker counts from.
+#' @param assay assay to take marker counts from; by default \code{"counts"},
+#'   or \code{"X"} as in a table read from a SpatialData store.
 #' @return A \code{DataFrame} of marker concordance: dominant called type,
 #'   its share of the marker's counts, and the fold over the runner-up.
 #'   \code{metadata()} carries \code{composition}, \code{spot_class} counts
 #'   and, when \code{by} is given, the per-group composition.
 #' @export
-cellTypeQC <- function(x, markers = NULL, by = NULL, assay = "counts") {
+cellTypeQC <- function(x, markers = NULL, by = NULL, assay = NULL) {
     .assertRctdSplit(x)
+    if (is.null(assay)) assay <- .countsName(x)
     cd <- SummarizedExperiment::colData(x)
     ft <- factor(cd$first_type)
     comp <- sort(table(ft), decreasing = TRUE)
@@ -169,7 +171,7 @@ purificationAudit <- function(x, reference, genes = NULL, min_cells = 50L) {
     if (!any(use))
         stop("no cells were purified", call. = FALSE)
 
-    raw <- SummarizedExperiment::assay(x, "counts")[, use, drop = FALSE]
+    raw <- SummarizedExperiment::assay(x, .countsName(x))[, use, drop = FALSE]
     pur <- SummarizedExperiment::assay(x, "purified")[, use, drop = FALSE]
     ft <- factor(as.character(cd$first_type[use]))
     if (is.null(genes)) genes <- rownames(raw)

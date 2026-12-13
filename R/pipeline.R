@@ -27,9 +27,87 @@
     v
 }
 
+## RCTD per-cell outputs kept beyond the four the result is built on, and
+## the weight assays. Each becomes a colData column prefixed "rctd_".
+.rctdExtra <- c("first_class", "second_class", "conv_all", "conv_doublet",
+                "min_score", "singlet_score", "weights_full",
+                "weights_unconfident")
+.rctdWeights <- c("weights", "weights_full", "weights_unconfident")
+
+## RCTD state worth keeping per tile. Q_mat and X_vals are omitted: they
+## are a lookup table determined by sigma, and several MB per tile.
+.rctdState <- function(rr, log) {
+    iv <- S4Vectors::metadata(rr)$internal_vars
+    list(config = S4Vectors::metadata(rr)$config,
+         proportions = iv$proportions,
+         gene_list_reg = iv$gene_list_reg,
+         gene_list_bulk = iv$gene_list_bulk,
+         cell_type_info = S4Vectors::metadata(rr)$cell_type_info,
+         log = log)
+}
+
+## Bind types x cells weight matrices from tiles that may have seen
+## different cell-type subsets, padding each to the union with zeros.
+.padBind <- function(ms) {
+    types <- Reduce(union, lapply(ms, rownames))
+    for (k in seq_along(ms)) {
+        m <- ms[[k]]
+        miss <- setdiff(types, rownames(m))
+        if (length(miss))
+            m <- rbind(m, matrix(0, length(miss), ncol(m),
+                                 dimnames = list(miss, colnames(m))))
+        ms[[k]] <- m[types, , drop = FALSE]
+    }
+    do.call(cbind, ms)
+}
+
+## SPLIT 0.3.0 (method_agnostic_purification.R:186) tests row sums for
+## exact equality with 1. This is its message, matched verbatim so that
+## nothing else it says is ever muffled.
+.splitSumWarning <- "Some deconvolution weights do not sum to 1."
+
+## The caller's random number state, saved with each cached tile and put
+## back on resume. A NULL state means the stream was never initialised,
+## and is restored as such. .rngMissing marks a tile file that predates
+## saving the state.
+.rngMissing <- structure(list(), class = "sdjRngMissing")
+.rngGet <- function()
+    get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+.rngPut <- function(state) {
+    if (is.null(state)) {
+        if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+            rm(".Random.seed", envir = globalenv())
+    } else {
+        assign(".Random.seed", state, envir = globalenv())
+    }
+    invisible(NULL)
+}
+
+## A short, stable digest of an R object, for naming cache entries by
+## content. Base R only: serialise uncompressed to a file and take its MD5.
+.hashKey <- function(x, n = 12L) {
+    f <- tempfile(fileext = ".rds")
+    on.exit(unlink(f))
+    saveRDS(x, f, compress = FALSE)
+    substr(unname(tools::md5sum(f)), 1L, n)
+}
+
+## Rows of a cells x types weight matrix whose sum is off 1 by more than
+## rounding. A non-finite sum, e.g. an all-zero row later divided by its
+## sum, counts as off.
+.weightsOffOne <- function(w, tol = sqrt(.Machine$double.eps)) {
+    dev <- abs(rowSums(w) - 1)
+    bad <- !is.finite(dev) | dev > tol
+    list(n = sum(bad), max = if (any(bad)) max(dev) else max(dev, 0),
+         tol = tol)
+}
+
 ## RCTD reports the fitted platform-effect scale on stdout or stderr
-## depending on build, and never in the returned object, so the only way
-## to keep it is to capture both streams around the call.
+## depending on build. The Bioconductor fork also returns it in
+## metadata(rr)$internal_vars$sigma; older builds do not, so both streams
+## are captured around the call. The object's value is preferred, the log
+## is the fallback, and the log is kept either way since it holds the
+## sigma search and its likelihoods.
 .runWithSigma <- function(rd, rctd) {
     n0 <- 64L
     box <- new.env(parent = emptyenv())
@@ -48,15 +126,22 @@
                              max_cores = rctd$max_cores),
             message = collect),
         type = "output")
-    lines <- c(so, box$v[seq_len(box$n)])
+    lines <- sub("\n$", "", c(so, box$v[seq_len(box$n)]))
     hit <- grep("sigma", lines, ignore.case = TRUE, value = TRUE)
-    sig <- NA_real_
+    sig_log <- NA_real_
     if (length(hit)) {
         num <- regmatches(hit[length(hit)],
                           regexpr("[0-9]*\\.?[0-9]+", hit[length(hit)]))
-        if (length(num)) sig <- as.numeric(num)
+        if (length(num)) sig_log <- as.numeric(num)
     }
-    list(rr = rr, sigma = sig, log = lines)
+    sig_obj <- S4Vectors::metadata(rr)$internal_vars$sigma
+    if (length(sig_obj) == 1L && is.numeric(sig_obj)) {
+        sig <- sig_obj; src <- "object"
+    } else {
+        sig <- sig_log; src <- if (is.na(sig_log)) "none" else "log"
+    }
+    list(rr = rr, sigma = sig, sigma_log = sig_log, sigma_source = src,
+         log = lines)
 }
 
 #' Deconvolve and purify a section over resumable tiles
@@ -65,14 +150,41 @@
 #' pooled result with SPLIT. Each tile is cached on completion, so a run
 #' interrupted at any point resumes without recomputing finished work.
 #'
-#' The result is a plain \linkS4class{SpatialExperiment} following a
-#' convention rather than a new class: assays \code{counts} and (when
-#' purification ran) \code{purified}; \code{colData} columns \code{tile},
+#' The section is used as it comes, typically \code{table(sd)} for a
+#' \code{SpatialData} object \code{sd}: a \linkS4class{SingleCellExperiment}
+#' whose counts are assay \code{"X"} and whose cell coordinates are
+#' \code{reducedDim(, "spatial")}. A \linkS4class{SpatialExperiment} with
+#' a \code{counts} assay and \code{spatialCoords} works equally. No
+#' conversion step is needed or wanted.
+#'
+#' \strong{Coordinate space.} Coordinates are used as the object carries
+#' them. For a Xenium table they are in the intrinsic space, which is
+#' already microns. The store's transformation to \code{"global"} is a
+#' scale of 4.706, \code{1 / 0.2125}, the reciprocal of the pixel size, so
+#' \code{"global"} is image pixels; applying it would rescale every
+#' distance, so it is not applied. \code{CTunit()} returns the NGFF
+#' placeholder \code{"unit"} and is no guide.
+#'
+#' The result is the input object, of the same class, restricted to the
+#' fitted cells and the genes shared with the reference, following a
+#' convention rather than a new class: the input's assays and
+#' \code{colData} are kept, a \code{purified} assay is added when
+#' purification ran, and \code{colData} gains columns \code{tile},
 #' \code{spot_class}, \code{first_type}, \code{second_type},
 #' \code{split_applied}, and \code{weights} as a cells-by-types matrix
-#' column, which inherits subsetting for free. Per-tile diagnostics are in
-#' \code{metadata(x)$tiles} and the reference's own history in
-#' \code{metadata(x)$reference_journey}.
+#' column, which inherits subsetting for free. RCTD's other per-cell
+#' outputs are kept alongside, prefixed \code{rctd_}: \code{first_class},
+#' \code{second_class}, \code{conv_all}, \code{conv_doublet},
+#' \code{min_score}, \code{singlet_score}, and the matrix columns
+#' \code{weights_full} and \code{weights_unconfident}.
+#'
+#' Per-tile diagnostics -- cells, timings, \code{sigma}, where sigma was
+#' read from, and peak memory -- are in \code{metadata(x)$tiles}. Per-tile
+#' RCTD state is in \code{metadata(x)$rctd_tiles}, a list by tile of
+#' \code{config}, \code{proportions} (the fitted platform effect),
+#' \code{gene_list_reg}, \code{gene_list_bulk}, \code{cell_type_info}
+#' and \code{log}, RCTD's console output including the sigma search. The
+#' reference's own history is in \code{metadata(x)$reference_journey}.
 #'
 #' Only fitted cells are returned; cells the fit rejected for depth are
 #' absent, and their number is recorded in the journey. Where purification
@@ -81,8 +193,34 @@
 #' \code{split_applied} is \code{FALSE}, so no cell silently acquires a
 #' purified profile it never received.
 #'
-#' @param x a \linkS4class{SpatialExperiment}, as from
-#'   \code{\link{asSpatialExperiment}}.
+#' \strong{This function is not deterministic.} RCTD (spacexr's
+#' \code{chooseSigmaC}) estimates each tile's \code{sigma} from a random
+#' sample of \code{N_fit = 1000} cells, drawn with \code{sample()} from the
+#' caller's random number stream. A different sample can select a
+#' different \code{sigma}, hence a different likelihood table, and cells
+#' near a decision boundary change \code{spot_class} or \code{first_type};
+#' SPLIT, being deterministic given the weights, inherits the change. On
+#' the 24-tile PDAC section, two unseeded runs chose the same \code{sigma}
+#' in 9 tiles, where no cell changed class, and \code{sigma}s 0.01--0.06
+#' apart in 15, where 389 of 217,244 cells did. This function does not
+#' set a seed. To reproduce a result, call \code{set.seed()} immediately
+#' before \code{rctdSplitTiled()}; the seed then belongs in your script,
+#' next to the call.
+#'
+#' \strong{Interrupted runs stay reproducible.} Tiles draw from the stream
+#' in order, so each cached tile also saves \code{.Random.seed} as its fit
+#' left it. On resume, before fitting the first tile not in the cache,
+#' the state saved by the tile before it is restored, and when every tile
+#' is cached the last tile's state is restored before returning. A run
+#' that is interrupted and resumed therefore gives the same result, and
+#' leaves the stream in the same place, as one that was not, whatever the
+#' stream was doing in between. This restores the state your seed
+#' produced; it does not choose a seed. Tile files written before 0.0.3
+#' carry no state; resuming past them warns, and the journey says so.
+#'
+#' @param x the section: a \linkS4class{SingleCellExperiment} such as
+#'   \code{table()} of a \code{SpatialData} object, or a
+#'   \linkS4class{SpatialExperiment}.
 #' @param reference a reference from \code{\link{cellTypeReference}}.
 #' @param tiles a specification from \code{\link{tileGrid}} and relatives.
 #' @param rctd parameters from \code{\link{rctdParams}}.
@@ -92,7 +230,7 @@
 #'   it turns a failure that would otherwise surface on the first tile into
 #'   one that surfaces in seconds.
 #' @param verbose report progress and resident memory per tile.
-#' @return A \linkS4class{SpatialExperiment}; see Details.
+#' @return An object of the class of \code{x}; see Details.
 #' @export
 rctdSplitTiled <- function(x, reference,
                            tiles = tileGrid(6L, 4L),
@@ -101,7 +239,7 @@ rctdSplitTiled <- function(x, reference,
                            cache = tileCache(),
                            validate = TRUE,
                            verbose = TRUE) {
-    .assertSpatial(x)
+    .assertCells(x)
     .assertReference(reference)
     .needSpacexrFork()
     if (isTRUE(split$run)) .needPkg("SPLIT", "purify the deconvolution result")
@@ -110,9 +248,15 @@ rctdSplitTiled <- function(x, reference,
     tdir <- file.path(cache$dir, "tiles")
     dir.create(tdir, showWarnings = FALSE, recursive = TRUE)
 
-    cnt <- .asDgC(SummarizedExperiment::assay(x, "counts"))
-    xy  <- SpatialExperiment::spatialCoords(x)[, 1:2, drop = FALSE]
-    rownames(xy) <- colnames(cnt)
+    an  <- .countsName(x)
+    cnt <- .asDgC(SummarizedExperiment::assay(x, an))
+    xy  <- .coordsOf(x)
+    added <- c("tile", "spot_class", "first_type", "second_type",
+               "split_applied", "weights", paste0("rctd_", .rctdExtra))
+    clash <- intersect(added, colnames(SummarizedExperiment::colData(x)))
+    if (length(clash))
+        stop("colData(x) already has ", paste(clash, collapse = ", "),
+             "; is x already a fitted result?", call. = FALSE)
     depth <- Matrix::colSums(cnt)
 
     refm <- SummarizedExperiment::assay(reference, "counts")
@@ -148,6 +292,17 @@ rctdSplitTiled <- function(x, reference,
     nt <- length(tl)
     diag_cells <- integer(nt); diag_create <- numeric(nt)
     diag_run <- numeric(nt); diag_sigma <- numeric(nt); diag_rss <- numeric(nt)
+    diag_sigma_log <- numeric(nt); diag_sigma_src <- character(nt)
+    rstate <- vector("list", nt)
+    names(rstate) <- names(tl)
+    ## RCTD draws from the caller's random number stream (the sigma
+    ## search samples cells), so each tile saves the stream's state after
+    ## its fit. Resuming past cached tiles restores the state the last of
+    ## them left, which is where an uninterrupted run would stand. Nothing
+    ## here seeds the stream; the caller does that, once, before the call.
+    rng_pending <- NULL        # list(state) from the last cached tile read
+    rng_restored <- 0L
+    rng_missing <- 0L          # resume points with no saved state
     for (k in seq_len(nt)) {
         nm <- names(tl)[k]
         f <- file.path(tdir, paste0(nm, ".rds"))
@@ -156,9 +311,26 @@ rctdSplitTiled <- function(x, reference,
             diag_cells[k] <- length(tl[[k]]); diag_create[k] <- tr$secs[["create"]]
             diag_run[k] <- tr$secs[["run"]]
             diag_sigma[k] <- if (is.null(tr$sigma)) NA_real_ else tr$sigma
-            diag_rss[k] <- NA_real_
+            diag_sigma_log[k] <- if (is.null(tr$sigma_log)) NA_real_ else
+                tr$sigma_log
+            diag_sigma_src[k] <- if (is.null(tr$sigma_source)) NA_character_
+                else tr$sigma_source
+            diag_rss[k] <- if (is.null(tr$rss_mb)) NA_real_ else tr$rss_mb
+            rstate[k] <- list(tr$state)
+            rng_pending <- if ("rng_after" %in% names(tr))
+                list(tr$rng_after) else list(.rngMissing)
+            rm(tr)
             .say(verbose, "skip %s (done)", nm)
             next
+        }
+        if (!is.null(rng_pending)) {
+            if (identical(rng_pending[[1]], .rngMissing)) {
+                rng_missing <- rng_missing + 1L
+            } else {
+                .rngPut(rng_pending[[1]])
+                rng_restored <- rng_restored + 1L
+            }
+            rng_pending <- NULL
         }
         ix <- tl[[k]]
         t1 <- system.time(
@@ -176,88 +348,142 @@ rctdSplitTiled <- function(x, reference,
         t2 <- system.time(fit <- .runWithSigma(rd, rctd))[["elapsed"]]
         rr <- fit$rr
 
-        keep <- intersect(c("spot_class", "first_type", "second_type"),
-                          colnames(SummarizedExperiment::colData(rr)))
+        rcd <- SummarizedExperiment::colData(rr)
+        keep <- intersect(c("spot_class", "first_type", "second_type",
+                            .rctdExtra), colnames(rcd))
+        wa <- intersect(.rctdWeights, SummarizedExperiment::assayNames(rr))
+        ws <- vector("list", length(wa))
+        names(ws) <- wa
+        for (a in wa)
+            ws[[a]] <- as.matrix(SummarizedExperiment::assay(rr, a))
+        rstate[k] <- list(.rctdState(rr, fit$log))
+        rng_after <- .rngGet()
+        rss <- .rss_mb()
         .saveAtomic(list(
             cells   = colnames(rr),
-            cd      = as.data.frame(
-                        SummarizedExperiment::colData(rr)[, keep, drop = FALSE]),
-            weights = as.matrix(SummarizedExperiment::assay(rr, "weights")),
+            cd      = as.data.frame(rcd[, keep, drop = FALSE]),
+            weights = ws,
             sigma   = fit$sigma,
+            sigma_log = fit$sigma_log,
+            sigma_source = fit$sigma_source,
+            state   = rstate[[k]],
+            rng_after = rng_after,
+            rss_mb  = rss,
             secs    = c(create = t1, run = t2)), f)
 
         diag_cells[k] <- length(ix); diag_create[k] <- t1; diag_run[k] <- t2
-        diag_sigma[k] <- fit$sigma; diag_rss[k] <- .rss_mb()
+        diag_sigma[k] <- fit$sigma; diag_rss[k] <- rss
+        diag_sigma_log[k] <- fit$sigma_log
+        diag_sigma_src[k] <- fit$sigma_source
         .say(verbose, "%s: %d cells, createRctd %.0fs, runRctd %.0fs, sigma %s",
              nm, length(ix), t1, t2,
              if (is.na(fit$sigma)) "?" else format(fit$sigma))
         rm(rd, rr, fit); gc()
     }
+    ## A run that ends on cached tiles leaves the stream where an
+    ## uninterrupted run would, so code after the call is reproducible too.
+    if (!is.null(rng_pending)) {
+        if (identical(rng_pending[[1]], .rngMissing)) {
+            rng_missing <- rng_missing + 1L
+        } else {
+            .rngPut(rng_pending[[1]])
+            rng_restored <- rng_restored + 1L
+        }
+    }
+    if (rng_missing)
+        warning("resumed past cached tiles that carry no saved random ",
+                "number state (written by an older version); results ",
+                "after them are not reproducible against an ",
+                "uninterrupted run", call. = FALSE)
 
     tdiag <- S4Vectors::DataFrame(
         tile = names(tl), cells = diag_cells, create_s = diag_create,
-        run_s = diag_run, sigma = diag_sigma, peak_rss_mb = diag_rss)
+        run_s = diag_run, sigma = diag_sigma, sigma_log = diag_sigma_log,
+        sigma_source = diag_sigma_src, peak_rss_mb = diag_rss)
 
     ## Pooling. Tiles can see different cell-type subsets, so weight
     ## matrices are padded to the union before binding.
     pooled <- .cached(cache, "pooled", {
-        cds <- vector("list", nt); ws <- vector("list", nt)
+        cds <- vector("list", nt)
+        ws <- lapply(stats::setNames(.rctdWeights, .rctdWeights),
+                     function(a) vector("list", nt))
         for (k in seq_len(nt)) {
             tr <- readRDS(file.path(tdir, paste0(names(tl)[k], ".rds")))
             cds[[k]] <- data.frame(cell = tr$cells, tile = names(tl)[k],
                                    tr$cd, stringsAsFactors = FALSE)
-            ws[[k]] <- tr$weights
+            ## a tile cached before all three weight assays were kept
+            ## holds a bare matrix
+            tw <- if (is.list(tr$weights)) tr$weights else
+                list(weights = tr$weights)
+            for (a in names(tw)) ws[[a]][k] <- list(tw[[a]])
             rm(tr)
         }
-        types <- Reduce(union, lapply(ws, rownames))
-        for (k in seq_len(nt)) {
-            m <- ws[[k]]
-            miss <- setdiff(types, rownames(m))
-            if (length(miss))
-                m <- rbind(m, matrix(0, length(miss), ncol(m),
-                                     dimnames = list(miss, colnames(m))))
-            ws[[k]] <- m[types, , drop = FALSE]
-        }
-        list(cd = do.call(rbind, cds), weights = do.call(cbind, ws))
+        ## a weight assay is pooled only when every tile has it
+        ws <- ws[vapply(ws, function(l) !any(vapply(l, is.null, NA)), NA)]
+        list(cd = do.call(rbind, cds), weights = lapply(ws, .padBind))
     }, verbose)
 
     cd <- pooled$cd
-    W <- t(pooled$weights)                                # cells x types
     cells <- cd$cell
-    W <- W[cells, , drop = FALSE]
+    Ws <- lapply(pooled$weights, function(m) t(m)[cells, , drop = FALSE])
+    W <- Ws$weights                                       # cells x types
     .say(verbose, "pooled: %d of %d cells fitted (%d rejected for depth)",
          length(cells), ncol(cnt), ncol(cnt) - length(cells))
 
     raw <- cnt[g, cells, drop = FALSE]
     pur <- NULL
+    woff <- NULL
+    skey <- NULL
     split_applied <- rep(FALSE, length(cells))
 
     if (isTRUE(split$run)) {
-        sp <- .cached(cache, "split", {
-            sel <- if (is.null(split$cell_classes)) rep(TRUE, length(cells)) else
-                cd$spot_class %in% split$cell_classes
-            args <- c(list(
-                counts = raw[, sel, drop = FALSE],
-                deconvolution_weights = W[sel, , drop = FALSE],
-                ## SPLIT requires cell types in rows and genes in columns,
-                ## which is the transpose of its documented orientation;
-                ## referenceMeans() names the orientation so this cannot
-                ## be got wrong silently.
-                reference = referenceMeans(reference, genes = g,
-                                           orientation = "types_x_genes")[
-                                               colnames(W), , drop = FALSE],
-                primary_cell_type = stats::setNames(
-                    as.character(cd$first_type[sel]), cells[sel]),
-                DO_output_sce = TRUE,
-                DO_remove_residual_contamination =
-                    split$remove_residual_contamination),
-                if (!is.null(split$belonging_threshold))
-                    list(belonging_threshold = split$belonging_threshold),
-                split$extra)
-            list(out = do.call(SPLIT::rctd_free_purify, args), sel = sel)
+        sel <- if (is.null(split$cell_classes)) rep(TRUE, length(cells)) else
+            cd$spot_class %in% split$cell_classes
+        args <- c(list(
+            counts = raw[, sel, drop = FALSE],
+            deconvolution_weights = W[sel, , drop = FALSE],
+            ## SPLIT requires cell types in rows and genes in columns,
+            ## which is the transpose of its documented orientation;
+            ## referenceMeans() names the orientation so this cannot
+            ## be got wrong silently.
+            reference = referenceMeans(reference, genes = g,
+                                       orientation = "types_x_genes")[
+                                           colnames(W), , drop = FALSE],
+            primary_cell_type = stats::setNames(
+                as.character(cd$first_type[sel]), cells[sel]),
+            DO_output_sce = TRUE,
+            DO_remove_residual_contamination =
+                split$remove_residual_contamination),
+            if (!is.null(split$belonging_threshold))
+                list(belonging_threshold = split$belonging_threshold),
+            split$extra)
+        ## Keyed on everything SPLIT receives, so changing its parameters,
+        ## the reference, or the fit it purifies cannot return a stale
+        ## result from the same cache directory.
+        skey <- paste0("split_", .hashKey(args))
+        sp <- .cached(cache, skey, {
+            ## SPLIT warns when any row sum is not exactly 1, so rounding
+            ## of order 1e-16 trips it on a few hundred cells of a section.
+            ## Check with a tolerance here; muffle SPLIT's warning only
+            ## when this check is clean, so a genuine failure still warns
+            ## twice, once precisely.
+            off <- .weightsOffOne(W[sel, , drop = FALSE])
+            if (off$n)
+                warning(off$n, " cell(s) passed to SPLIT have weights not ",
+                        "summing to 1; max deviation = ",
+                        format(off$max, digits = 3), call. = FALSE)
+            pur_out <- withCallingHandlers(
+                do.call(SPLIT::rctd_free_purify, args),
+                warning = function(w) {
+                    if (!off$n && identical(conditionMessage(w),
+                                            .splitSumWarning))
+                        invokeRestart("muffleWarning")
+                })
+            list(out = pur_out, sel = sel, weights_off = off)
         }, verbose)
 
         sel <- sp$sel
+        woff <- sp$weights_off
         pa <- grep("purif", SummarizedExperiment::assayNames(sp$out),
                    value = TRUE)
         if (!length(pa)) pa <- SummarizedExperiment::assayNames(sp$out)[1]
@@ -285,32 +511,44 @@ rctdSplitTiled <- function(x, reference,
         rm(sp); gc()
     }
 
-    assays <- list(counts = raw)
-    if (!is.null(pur)) assays$purified <- .asDgC(pur)
-
-    coldat <- S4Vectors::DataFrame(
-        tile = cd$tile,
-        spot_class = as.character(cd$spot_class),
-        first_type = as.character(cd$first_type),
-        second_type = if ("second_type" %in% colnames(cd))
-            as.character(cd$second_type) else NA_character_,
-        split_applied = split_applied,
-        row.names = cells)
-    coldat$weights <- W
-
-    out <- SpatialExperiment::SpatialExperiment(
-        assays = assays, colData = coldat,
-        spatialCoords = xy[cells, , drop = FALSE])
+    ## The input object itself, restricted, so its class, assays, colData
+    ## and metadata (journey included) carry through untouched.
+    out <- x[g, cells]
+    if (!is.null(pur))
+        SummarizedExperiment::assay(out, "purified") <- .asDgC(pur)
+    out$tile <- cd$tile
+    out$spot_class <- as.character(cd$spot_class)
+    out$first_type <- as.character(cd$first_type)
+    out$second_type <- if ("second_type" %in% colnames(cd))
+        as.character(cd$second_type) else NA_character_
+    out$split_applied <- split_applied
+    out$weights <- W
+    for (a in intersect(.rctdExtra, colnames(cd)))
+        SummarizedExperiment::colData(out)[[paste0("rctd_", a)]] <- cd[[a]]
+    for (a in setdiff(names(Ws), "weights"))
+        SummarizedExperiment::colData(out)[[paste0("rctd_", a)]] <- Ws[[a]]
 
     S4Vectors::metadata(out)$tiles <- tdiag
+    S4Vectors::metadata(out)$rctd_tiles <- rstate
     S4Vectors::metadata(out)$reference_journey <- journey(reference)
-    S4Vectors::metadata(out)$journey <- journey(x)
     out <- .step(out, "rctdSplitTiled", c(
+        sprintf("input %s, counts from assay '%s', coordinates from %s",
+                class(x)[1], an, attr(xy, "source")),
         sprintf("tiles=%d (%s)", nt, tiles$kind),
         sprintf("rctd: %s", .fmtParams(rctd)),
         sprintf("UMI_min=%d UMI_min_sigma=%d (derived=%s)", umi, umis,
                 is.null(rctd$UMI_min)),
         sprintf("split: %s", if (isTRUE(split$run)) .fmtParams(split) else "not run"),
+        if (!is.null(skey)) sprintf("split cache entry %s", skey),
+        if (rng_restored)
+            sprintf("random number state restored from cache at %d resume point(s)",
+                    rng_restored),
+        if (rng_missing)
+            sprintf("%d resume point(s) without saved random number state; not reproducible",
+                    rng_missing),
+        if (!is.null(woff))
+            sprintf("weights passed to SPLIT: %d cell(s) off 1 by more than %.1e",
+                    woff$n, woff$tol),
         sprintf("%d of %d cells fitted", length(cells), ncol(cnt)),
         sprintf("sigma range %.2f-%.2f", min(diag_sigma, na.rm = TRUE),
                 max(diag_sigma, na.rm = TRUE)),

@@ -1,3 +1,44 @@
+# spatialDataJourneys 0.0.3
+
+* No coercion step. `asSpatialExperiment()` is removed. `rctdSplitTiled()`
+  and the audit functions take `table()` of a SpatialData object directly --
+  with spatialdataR 1.0.0 a SingleCellExperiment, counts in assay `"X"`,
+  coordinates in `reducedDim "spatial"` -- and return an object of the same
+  class: the input restricted to fitted cells and shared genes, its assays,
+  `colData` and metadata kept, with result columns and a `purified` assay
+  added.
+* Coordinates are used in the table's intrinsic space (microns for Xenium);
+  the store's transformation to `"global"` gives image pixels and is not
+  applied.
+* `cellTypeQC()` and `ambientGradedEnrichment()` default `assay` to the
+  counts assay, `"counts"` or `"X"`.
+* `referencePCA()`: principal components of a reference over all genes or
+  over a panel, stored as a `colData` matrix column with rotation and
+  variance explained in `metadata(ref)$pca`. Comparing the two views shows
+  which type distinctions survive restriction to the panel.
+* `rctdSplitTiled()` keeps RCTD's per-tile state (sigma from the returned
+  object, cross-checked against the log; config; fitted platform effect;
+  DE gene lists; type profiles; console log) in `metadata(x)$rctd_tiles`,
+  and its remaining per-cell outputs as `rctd_`-prefixed `colData` columns.
+* `tileGrid(1, n)` and `tileGrid(n, 1)` no longer fail in `makeTiles()`.
+* Nondeterminism is documented. RCTD chooses each tile's `sigma` from a
+  random sample of 1,000 cells, so unseeded runs differ slightly (389 of
+  217,244 cells changed `spot_class` between two runs). The package sets
+  no seed; call `set.seed()` before `rctdSplitTiled()` to reproduce a run.
+* Interrupted runs reproduce uninterrupted ones. Each cached tile saves
+  `.Random.seed` after its fit; on resume the state left by the last cached
+  tile is restored before the next fit (or before returning), so the tiles
+  and the caller's stream end where an uninterrupted run would.
+* `splitParams(cell_classes=)` refuses names that are not RCTD spot classes,
+  so a typo can no longer leave cells silently unpurified. The default stays
+  singlet + doublet_certain; add `"doublet_uncertain"` to purify those too.
+* SPLIT's "weights do not sum to 1" warning is muffled when the weights are
+  within `sqrt(.Machine$double.eps)` of 1 (rounding only); otherwise the
+  package warns with the count and largest deviation. Recorded in the journey.
+* The SPLIT cache entry is named by a digest of SPLIT's inputs and
+  parameters, so changing `splitParams()` or the reference no longer
+  returns a stale purification from the same cache directory.
+
 # spatialDataJourneys 0.0.1
 
 First version. Six functions for the recurring sequence -- read, reference,

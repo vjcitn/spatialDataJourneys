@@ -242,6 +242,108 @@ referenceMeans <- function(ref, genes = NULL,
     if (orientation == "types_x_genes") t(out) else out
 }
 
+#' Principal components of a reference, on all genes or on a panel
+#'
+#' Log-normalises the reference and computes its principal components,
+#' either over all genes or restricted to a gene set -- typically the
+#' panel, \code{rownames(x)}. The two views answer different questions:
+#' over all genes, whether the labelled types are distinct at all; over the
+#' panel, whether they are distinct in the genes the spatial fit can see.
+#' Types that separate in the first and merge in the second are types the
+#' fit cannot be expected to tell apart.
+#'
+#' Normalisation is over the genes in use: each cell is scaled to the
+#' median total of those genes and \code{log1p} transformed, so a panel
+#' view is not distorted by depth in genes the panel does not measure.
+#' Cells with no counts in those genes get \code{NA} components. The
+#' \code{ntop} most variable genes are then centred, not scaled, and
+#' decomposed with \code{stats::prcomp}.
+#'
+#' The components are stored as a cells-by-components matrix column of
+#' \code{colData(ref)}, named \code{name}, so they subset with the
+#' reference and the reference remains a plain
+#' \linkS4class{SummarizedExperiment}. The rotation, variance explained,
+#' and the genes used are in \code{metadata(ref)$pca[[name]]}.
+#'
+#' @param ref a reference from \code{\link{cellTypeReference}}.
+#' @param genes genes to restrict to, such as the panel. Genes absent from
+#'   the reference are ignored and counted in the journey. Defaults to all.
+#' @param ntop number of most variable genes to decompose; all genes in use
+#'   when fewer.
+#' @param ncomp number of components to keep.
+#' @param name name of the \code{colData} column and \code{metadata} entry;
+#'   use different names to keep several views side by side.
+#' @return \code{ref}, with the components added; see Details.
+#' @examples
+#' m <- matrix(rpois(600, 3), 30, 20,
+#'             dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
+#' m[1:5, 1:10] <- m[1:5, 1:10] + 20
+#' ref <- cellTypeReference(m, rep(c("A", "B"), each = 10), source = "toy")
+#' ref <- referencePCA(ref, ncomp = 3)
+#' head(ref$PCA)
+#' S4Vectors::metadata(ref)$pca$PCA$percent_var
+#' @export
+referencePCA <- function(ref, genes = NULL, ntop = 2000L, ncomp = 20L,
+                         name = "PCA") {
+    .assertReference(ref)
+    m <- .asDgC(SummarizedExperiment::assay(ref, "counts"))
+    n_absent <- 0L
+    if (!is.null(genes)) {
+        n_absent <- length(setdiff(genes, rownames(m)))
+        genes <- intersect(genes, rownames(m))
+        if (length(genes) < 2L)
+            stop("fewer than 2 of the requested genes are in the reference",
+                 call. = FALSE)
+        m <- m[genes, , drop = FALSE]
+    }
+
+    ## Depth over the genes in use. A cell with none of them cannot be
+    ## placed, and gets NA rather than a spurious origin.
+    tot <- Matrix::colSums(m)
+    ok <- tot > 0
+    m <- m[, ok, drop = FALSE]
+    sf <- tot[ok] / stats::median(tot[ok])
+    ## Scaling columns of a dgCMatrix is a scaling of @x by column index,
+    ## and log1p keeps zeros at zero, so the matrix stays sparse.
+    m@x <- log1p(m@x / rep(sf, diff(m@p)))
+
+    mu <- Matrix::rowMeans(m)
+    v <- Matrix::rowMeans(m * m) - mu^2
+    use <- order(v, decreasing = TRUE)[seq_len(min(ntop, nrow(m)))]
+    use <- use[v[use] > 0]
+    ncomp <- min(ncomp, length(use), ncol(m) - 1L)
+    if (ncomp < 1L)
+        stop("too few variable genes or cells for a PCA", call. = FALSE)
+
+    pc <- stats::prcomp(Matrix::t(m[use, , drop = FALSE]), center = TRUE,
+                        scale. = FALSE, rank. = ncomp)
+    pv <- 100 * pc$sdev^2 / sum(pc$sdev^2)
+
+    x <- matrix(NA_real_, ncol(ref), ncomp,
+                dimnames = list(colnames(ref), colnames(pc$x)))
+    x[ok, ] <- pc$x
+    SummarizedExperiment::colData(ref)[[name]] <- x
+    md <- S4Vectors::metadata(ref)$pca
+    if (is.null(md)) md <- list()
+    md[name] <- list(list(
+        rotation = pc$rotation, percent_var = pv[seq_len(ncomp)],
+        genes = rownames(m), hvg = rownames(m)[use],
+        normalisation = "log1p(count / (total / median total)) over genes in use; centred, not scaled"))
+    S4Vectors::metadata(ref)$pca <- md
+
+    .step(ref, "referencePCA", c(
+        sprintf("name=%s", name),
+        sprintf("genes=%s", if (is.null(genes)) "all" else
+                sprintf("%d of %d supplied are in the reference",
+                        length(genes), length(genes) + n_absent)),
+        sprintf("%d of %d genes variable, top %d used", sum(v > 0), nrow(m),
+                length(use)),
+        sprintf("%d cells with no counts in these genes set NA", sum(!ok)),
+        sprintf("ncomp=%d, PC1-3 %s%% of variance", ncomp,
+                paste(sprintf("%.1f", pv[seq_len(min(3L, ncomp))]),
+                      collapse = "/"))))
+}
+
 #' Check a reference against a panel before committing to a long fit
 #'
 #' Reproduces the filtering that \code{createRctd} will apply, and reports

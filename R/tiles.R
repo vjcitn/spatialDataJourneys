@@ -95,11 +95,11 @@ makeTiles <- function(coords, spec) {
     k <- 0L
     if (spec$balance == "cells") {
         o <- order(coords[, 1])
-        strips <- split(o, cut(seq_along(o), nx, labels = FALSE))
+        strips <- split(o, .bins(seq_along(o), nx))
         for (i in seq_along(strips)) {
             s <- strips[[i]]
             s <- s[order(coords[s, 2])]
-            sub <- split(s, cut(seq_along(s), ny, labels = FALSE))
+            sub <- split(s, .bins(seq_along(s), ny))
             for (j in seq_along(sub)) {
                 k <- k + 1L
                 out[[k]] <- sub[[j]]
@@ -107,8 +107,8 @@ makeTiles <- function(coords, spec) {
             }
         }
     } else {
-        fx <- cut(coords[, 1], nx, labels = FALSE)
-        fy <- cut(coords[, 2], ny, labels = FALSE)
+        fx <- .bins(coords[, 1], nx)
+        fy <- .bins(coords[, 2], ny)
         for (i in seq_len(nx)) for (j in seq_len(ny)) {
             k <- k + 1L
             out[[k]] <- which(fx == i & fy == j)
@@ -118,4 +118,10 @@ makeTiles <- function(coords, spec) {
     names(out) <- nms
     out <- out[seq_len(k)]
     out[lengths(out) > 0L]
+}
+
+## cut() refuses a single interval, but a 1-wide grid is legitimate.
+.bins <- function(v, n) {
+    if (n == 1L) return(rep(1L, length(v)))
+    cut(v, n, labels = FALSE)
 }

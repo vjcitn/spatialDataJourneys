@@ -4,7 +4,7 @@
 \alias{cellTypeQC}
 \title{Composition and marker concordance of a fitted section}
 \usage{
-cellTypeQC(x, markers = NULL, by = NULL, assay = "counts")
+cellTypeQC(x, markers = NULL, by = NULL, assay = NULL)
 }
 \arguments{
 \item{x}{output of \code{\link{rctdSplitTiled}}.}
@@ -18,7 +18,8 @@ unnamed, the dominant type is simply reported.}
 composition breakdown -- a spatial partition, a tile, an annotated
 region.}
 
-\item{assay}{assay to take marker counts from.}
+\item{assay}{assay to take marker counts from; by default \code{"counts"},
+or \code{"X"} as in a table read from a SpatialData store.}
 }
 \value{
 A \code{DataFrame} of marker concordance: dominant called type,

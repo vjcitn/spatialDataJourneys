@@ -149,7 +149,8 @@ panelQC <- function(points, qv_min = 20, unassigned = "UNASSIGNED",
 #'   \code{cells}. Restrict it to the same region or the same called cell
 #'   type when the subset is spatially or compositionally skewed, so that
 #'   the comparison is not confounded by what you already know differs.
-#' @param assay assay to use.
+#' @param assay assay to use; by default \code{"counts"}, or \code{"X"} as
+#'   in a table read from a SpatialData store.
 #' @param min_n drop genes with fewer than this many molecules in
 #'   \code{localization}, where the localisation estimate is itself noisy.
 #' @param method correlation method.
@@ -159,9 +160,10 @@ panelQC <- function(points, qv_min = 20, unassigned = "UNASSIGNED",
 #' @export
 ambientGradedEnrichment <- function(x, cells, localization,
                                     reference_cells = NULL,
-                                    assay = "counts", min_n = 5000,
+                                    assay = NULL, min_n = 5000,
                                     method = c("spearman", "pearson")) {
     method <- match.arg(method)
+    if (is.null(assay)) assay <- .countsName(x)
     m <- SummarizedExperiment::assay(x, assay)
     if (is.logical(cells)) {
         if (length(cells) != ncol(m))

@@ -23,9 +23,19 @@ library(spatialDataJourneys)
 # 1. The store
 
 ```{r read}
-spe <- asSpatialExperiment("XZARR")
-journey(spe)
+library(spatialdataR)
+sd <- readSpatialData("XZARR", images = FALSE, labels = FALSE,
+                      shapes = FALSE, points = FALSE)
+spe <- table(sd)
+spe
 ```
+
+The table is the section: a `SingleCellExperiment` with 380 panel genes by
+235,099 cells, counts in assay `"X"` and cell coordinates in
+`reducedDim(spe, "spatial")`, as AnnData stores them. Nothing in this package
+converts it; every function finds the counts and coordinates where they are,
+and the result keeps the table's class and its per-cell `colData`
+(`transcript_counts`, `nucleus_count`, ...).
 
 Coordinates are left in their intrinsic space. For a Xenium store the
 transformation to `"global"` is a scale of 4.706, which is `1 / 0.2125` --
@@ -33,7 +43,7 @@ the reciprocal of the pixel size -- so `"global"` is image pixels while the
 intrinsic coordinates are already microns. Applying it rescales every
 distance the fit depends on, silently. `CTunit()` does not help, since it
 returns the NGFF placeholder `"unit"`; the giveaway is the scale factor
-itself. `space = "global"` is therefore refused rather than warned about.
+itself. No transformation is applied.
 
 # 2. The reference
 
@@ -71,9 +81,90 @@ panel can distinguish at all. Types ranking lowest will still be called --
 deconvolution assigns every cell to something -- but their abundances
 should not be interpreted.
 
+## The reference seen through the panel
+
+The fit never sees the reference's whole transcriptome, only the genes it
+shares with the panel. A principal component analysis of the reference
+computed both ways shows what that restriction costs:
+
+```{r refpca}
+ref <- referencePCA(ref, name = "PCA")
+ref <- referencePCA(ref, genes = rownames(spe), name = "PCA_panel")
+journey(ref)
+```
+
+Each call normalises over the genes it uses -- so the panel view is not
+distorted by depth in genes the panel does not measure -- and stores the
+components as a `colData` matrix column, with the rotation and variance
+explained in `metadata(ref)$pca`. The reference stays a plain
+`SummarizedExperiment`.
+
+Seven types are too many to tell apart by colour in a single scatter, so
+each is highlighted in turn, with the mean silhouette width on the first ten
+components as a summary of how well it separates from the rest:
+
+```{r refpca-plot}
+lab <- factor(SummarizedExperiment::colData(ref)$cell_type)
+views <- c(PCA = "All genes", PCA_panel = "Panel genes")
+sil <- sapply(names(views), function(nm) {
+    x <- SummarizedExperiment::colData(ref)[[nm]][, 1:10]
+    s <- cluster::silhouette(as.integer(lab), dist(x))
+    tapply(s[, "sil_width"], lab, mean)
+})
+op <- par(mfrow = c(2, nlevels(lab)), mar = c(1.2, 1.2, 1.8, 0.4),
+          oma = c(1.5, 3.5, 1.5, 0), tcl = -0.2, mgp = c(1, 0.2, 0),
+          col.axis = "#5f5e5a", fg = "#b4b2a9")
+for (nm in names(views)) {
+    x <- SummarizedExperiment::colData(ref)[[nm]]
+    pv <- S4Vectors::metadata(ref)$pca[[nm]]$percent_var
+    for (t in levels(lab)) {
+        hit <- lab == t
+        plot(x[!hit, 1:2], pch = 16, cex = 0.3, col = "#d3d1c7",
+             xlim = range(x[, 1]), ylim = range(x[, 2]),
+             xlab = "", ylab = "", cex.axis = 0.6, las = 1)
+        points(x[hit, 1:2], pch = 16, cex = 0.35, col = "#2a78d6")
+        title(sprintf("%s (n=%d), sil %.2f", t, sum(hit), sil[t, nm]),
+              cex.main = 0.75, font.main = 1, col.main = "#1f1e1b")
+        if (t == levels(lab)[1])
+            mtext(sprintf("%s\nPC2 (%.1f%%)", views[nm], pv[2]),
+                  side = 2, line = 1.6, cex = 0.6, col = "#1f1e1b")
+        mtext(sprintf("PC1 (%.1f%%)", pv[1]), side = 1, line = 0.9,
+              cex = 0.45, col = "#5f5e5a")
+    }
+}
+par(op)
+```
+
+![Reference PCA, each type highlighted against the others: whole
+transcriptome (top) and the 375 of the panel's 380 genes that are in the
+reference (bottom).](figures/xenpanc-reference-pca.png)
+
+Three things are visible, and each bears on the fit.
+
+The panel keeps the reference's type structure. Silhouette widths are
+essentially unchanged by restricting 16,972 genes to the 375 the panel
+shares with the reference (Endothelium 0.35
+and 0.36, B cells 0.40 and 0.38, Myeloid 0.17 and 0.21), and the panel
+concentrates variance into fewer components, PC1 explaining 9.1% rather
+than 5.6%. At the level of the reference, restriction to the panel costs
+little; what it cannot show is how the same types look in segmented
+spatial cells, which is what the audits in section 6 are for.
+
+Epithelium is not one population. Its silhouette is near zero in both views,
+and over the whole transcriptome it splits into two well-separated clusters
+with a few cells among the fibroblasts. At 1,333 cells it is nearly half the
+reference, under one coarse label, so the epithelial profile the fit uses is
+an average over distinct states.
+
+The lymphoid types -- T, B and plasma cells -- overlap on the first two
+components in both views and separate only on later ones. Plasma, at 16
+cells, is too thin to carry a stable profile; this is one of the reasons to
+replace this 3,000-cell sketch with the full atlas.
+
 # 4 and 5. Fit and purify
 
 ```{r fit}
+set.seed(20261212)   # RCTD samples cells to choose sigma; see below
 res <- rctdSplitTiled(spe, ref,
                       tiles = tileGrid(6L, 4L),
                       rctd  = rctdParams(ref_UMI_min = 25),
@@ -82,15 +173,30 @@ res <- rctdSplitTiled(spe, ref,
 metadata(res)$tiles
 ```
 
+The fit is not deterministic, and the `set.seed()` above is what makes it
+repeatable. For each tile, RCTD chooses `sigma`, the overdispersion that
+selects its likelihood table, from a random sample of 1,000 cells, drawn
+from R's random number stream. Without a seed, two runs on this section
+chose the same `sigma` in 9 of 24 tiles, where no cell changed class, and
+values 0.01--0.06 apart in the other 15, where 389 of 217,244 cells changed
+`spot_class`. Small, but not zero, and enough to make a re-run disagree
+with a published table. The package never sets a seed itself; it belongs
+in the script, next to the call. Each cached tile also saves the state of
+the random number stream after its fit, and a resumed run restores it, so
+an interrupted run reproduces an uninterrupted one with the same seed.
+
 Tiling is not an optimisation. Peak memory scales with cells per worker,
 not with the number of workers: eight workers on tiles of around 10,000
 cells reached 25 GB resident on a 32 GB machine and began thrashing, while
 two workers peaked at 2 GB. Hence `max_cores = 2` as a default.
 
 Each tile is written with write-then-rename and skipped on re-run, so a
-multi-hour fit survives interruption. The per-tile `sigma` is captured from
-both output streams, because the fitting code reports it there and never in
-the returned object.
+multi-hour fit survives interruption. The per-tile `sigma` is in
+`metadata(res)$tiles`, read from the fitted object and cross-checked against
+RCTD's console output, which builds differ on where they print. The rest of
+RCTD's per-tile state -- its configuration, the fitted platform effect, the
+differentially expressed gene lists, and the log of the sigma search -- is in
+`metadata(res)$rctd_tiles`.
 
 # 6. Auditing
 

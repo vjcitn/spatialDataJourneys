@@ -45,6 +45,10 @@ print.sdjParams <- function(x, ...) {
 #' on how much of the reference the panel covers. Check it with
 #' \code{\link{validateReference}} rather than trusting any number here.
 #'
+#' None of these parameters makes the fit deterministic: RCTD samples
+#' cells at random to choose \code{sigma}. Set a seed before calling
+#' \code{\link{rctdSplitTiled}} to reproduce a result; see its Details.
+#'
 #' @param UMI_min,UMI_min_sigma per-cell depth floors for the spatial data.
 #'   \code{NULL} derives them from the observed depth distribution.
 #' @param ref_UMI_min per-cell depth floor for the reference, applied after
@@ -78,12 +82,30 @@ rctdParams <- function(UMI_min = NULL, UMI_min_sigma = NULL,
 #' exactly zero while genes that are genuine in their own cell type are
 #' preserved bit-identically.
 #'
+#' \strong{Weight sums.} SPLIT 0.3.0 warns "Some deconvolution weights do
+#' not sum to 1." whenever any row sum differs from 1 at all
+#' (\code{method_agnostic_purification.R}, line 186), so floating-point
+#' rounding of order \code{1e-16} triggers it on a few hundred cells of a
+#' typical section. \code{\link{rctdSplitTiled}} checks the weights it passes
+#' with tolerance \code{sqrt(.Machine$double.eps)}. If no cell exceeds it,
+#' SPLIT's warning, and only that warning, is muffled. If any does, the
+#' package warns with the count and largest deviation, and SPLIT's own
+#' warning is let through as well. The count is recorded in the journey.
+#'
 #' @param run whether to purify at all. \code{FALSE} returns the
 #'   deconvolution result without a \code{purified} assay.
 #' @param remove_residual_contamination see above.
-#' @param cell_classes spot classes to purify. Restricting to confidently
-#'   classified cells avoids the warning raised when weights do not sum to
-#'   one; \code{NULL} purifies everything that was fitted.
+#' @param cell_classes spot classes to purify, from RCTD's
+#'   \code{"singlet"}, \code{"doublet_certain"},
+#'   \code{"doublet_uncertain"} and \code{"reject"}. The default purifies
+#'   only cells whose composition RCTD is confident of. Add
+#'   \code{"doublet_uncertain"} to purify those too, accepting that their
+#'   second type, and so what is subtracted, may be wrong. \code{"reject"}
+#'   cells have all-zero weights, and SPLIT empties rather than purifies
+#'   them (0.3\% of counts kept on the PDAC section), so including them, or
+#'   passing \code{NULL} for every fitted cell, is rarely wanted. Cells
+#'   outside these classes keep raw counts, with \code{split_applied =
+#'   FALSE}.
 #' @param belonging_threshold passed through when non-\code{NULL}.
 #' @param extra further arguments for \code{rctd_free_purify}, as a list.
 #' @return An \code{sdjParams} list.
@@ -91,6 +113,14 @@ rctdParams <- function(UMI_min = NULL, UMI_min_sigma = NULL,
 splitParams <- function(run = TRUE, remove_residual_contamination = TRUE,
                         cell_classes = c("singlet", "doublet_certain"),
                         belonging_threshold = NULL, extra = list()) {
+    ## a misspelt class would silently leave its cells unpurified
+    rctd_classes <- c("singlet", "doublet_certain", "doublet_uncertain",
+                      "reject")
+    bad <- setdiff(cell_classes, rctd_classes)
+    if (length(bad))
+        stop("unknown cell_classes: ", paste(bad, collapse = ", "),
+             "; RCTD's spot classes are ",
+             paste(rctd_classes, collapse = ", "), call. = FALSE)
     v <- list(run = run,
               remove_residual_contamination = remove_residual_contamination,
               cell_classes = cell_classes,
@@ -103,6 +133,14 @@ splitParams <- function(run = TRUE, remove_residual_contamination = TRUE,
 #' Each tile is written with write-then-rename, so a process killed
 #' mid-write cannot leave a truncated file that the resume logic would
 #' mistake for a finished tile.
+#'
+#' The SPLIT result is cached under a name derived from a digest of
+#' everything passed to SPLIT -- counts, weights, reference means, primary
+#' types and \code{\link{splitParams}} -- so changing any of them computes
+#' a new entry rather than returning a stale one; the entry name is in the
+#' journey. The tile grid, per-tile RCTD fits and pooled fit are cached by
+#' name only: after changing the reference, \code{\link{rctdParams}} or
+#' the tiling, use a new \code{dir} or \code{resume = FALSE}.
 #'
 #' @param dir directory for caches and per-tile results.
 #' @param resume reuse tiles already on disk.

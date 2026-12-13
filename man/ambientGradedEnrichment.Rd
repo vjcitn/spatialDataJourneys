@@ -9,7 +9,7 @@ ambientGradedEnrichment(
   cells,
   localization,
   reference_cells = NULL,
-  assay = "counts",
+  assay = NULL,
   min_n = 5000,
   method = c("spearman", "pearson")
 )
@@ -29,7 +29,8 @@ with \code{feature} and \code{mean_nd} columns.}
 type when the subset is spatially or compositionally skewed, so that
 the comparison is not confounded by what you already know differs.}
 
-\item{assay}{assay to use.}
+\item{assay}{assay to use; by default \code{"counts"}, or \code{"X"} as
+in a table read from a SpatialData store.}
 
 \item{min_n}{drop genes with fewer than this many molecules in
 \code{localization}, where the localisation estimate is itself noisy.}
