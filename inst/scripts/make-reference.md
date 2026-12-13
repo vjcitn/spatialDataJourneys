@@ -1,7 +1,20 @@
 # Provenance of the reference `FullAtlas_3k_Geosketch.rds`
 
 `FullAtlas_3k_Geosketch.rds` is the single-cell reference used by the
-`xenpanc` vignette. It is not distributed with the package.
+`xenpanc` vignette. It is not distributed with the package;
+`xenpancReference()` retrieves it.
+
+## Distribution
+
+A copy is on the Open Storage Network, where downloads carry no egress
+charge:
+
+<https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/FullAtlas_3k_Geosketch.rds>
+
+Uploaded 2026-12-13 from the Drive download described below, unchanged
+(MD5 also in the object metadata `x-amz-meta-md5chksum`).
+`xenpancReference()` downloads it into a BiocFileCache once, checks the MD5
+and returns the path.
 
 ## Source
 

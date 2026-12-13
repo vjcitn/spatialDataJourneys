@@ -12,8 +12,8 @@
 #'
 #' @param url character(1), the URL of the zip archive.
 #' @param md5 optional character(1), the archive's expected MD5. Checked
-#'   after download and before unzipping; a mismatch removes the cache
-#'   entry and stops.
+#'   once, after download and before unzipping; a mismatch removes the
+#'   cache entry and stops.
 #' @param bfc a `BiocFileCache`; the default is the user's default cache.
 #' @param force logical(1); `TRUE` re-downloads and re-unzips.
 #' @return character(1), the path of the unzipped store.
@@ -32,36 +32,41 @@ cachedZarrStore <- function(url, md5 = NULL, bfc = NULL, force = FALSE) {
     .needPkg("BiocFileCache", "cache the downloaded store")
     if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
 
+    if (force) {
+        hit <- BiocFileCache::bfcquery(bfc, url, field = "fpath", exact = TRUE)
+        if (nrow(hit))
+            unlink(.unzipDir(BiocFileCache::bfcrpath(bfc, rids = hit$rid[1L])),
+                   recursive = TRUE)
+    }
+    zip <- .cachedDownload(url, md5 = md5, bfc = bfc, force = force)
+    exdir <- .unzipDir(zip)
+    if (!dir.exists(exdir)) .unzipStore(zip, exdir)
+    .findStore(exdir)
+}
+
+## Path of `url` in `bfc`, downloading it if absent (or if `force`). The MD5
+## is checked once, after a download; a mismatch removes the entry and stops.
+.cachedDownload <- function(url, md5, bfc, force) {
     hit <- BiocFileCache::bfcquery(bfc, url, field = "fpath", exact = TRUE)
     if (force && nrow(hit)) {
-        unlink(.unzipDir(BiocFileCache::bfcrpath(bfc, rids = hit$rid[1L])),
-               recursive = TRUE)
         BiocFileCache::bfcremove(bfc, hit$rid)
         hit <- hit[0L, ]
     }
-    if (nrow(hit)) {
-        rid <- hit$rid[1L]
-        zip <- unname(BiocFileCache::bfcrpath(bfc, rids = rid))
-    } else {
-        zip <- BiocFileCache::bfcadd(bfc, rname = basename(url), fpath = url,
-                                     rtype = "web")
-        rid <- names(zip)
-        zip <- unname(zip)
-    }
-
-    exdir <- .unzipDir(zip)
-    if (!dir.exists(exdir)) {
-        if (!is.null(md5)) {
-            got <- unname(tools::md5sum(zip))
-            if (!identical(tolower(got), tolower(md5))) {
-                BiocFileCache::bfcremove(bfc, rid)
-                stop("MD5 of the download is ", got, ", expected ", md5,
-                     "; the cache entry was removed.", call. = FALSE)
-            }
+    if (nrow(hit))
+        return(unname(BiocFileCache::bfcrpath(bfc, rids = hit$rid[1L])))
+    path <- BiocFileCache::bfcadd(bfc, rname = basename(url), fpath = url,
+                                  rtype = "web")
+    rid <- names(path)
+    path <- unname(path)
+    if (!is.null(md5)) {
+        got <- unname(tools::md5sum(path))
+        if (!identical(tolower(got), tolower(md5))) {
+            BiocFileCache::bfcremove(bfc, rid)
+            stop("MD5 of the download is ", got, ", expected ", md5,
+                 "; the cache entry was removed.", call. = FALSE)
         }
-        .unzipStore(zip, exdir)
     }
-    .findStore(exdir)
+    path
 }
 
 ## The unzipped store lives beside its archive in the cache directory, so
@@ -117,3 +122,31 @@ xenpancStore <- function(bfc = NULL, force = FALSE)
                            "BiocXenZarr/xen2panc.zarr.zip"),
                     md5 = "8f6f8eeb0a3b30a26c97feffba008199",
                     bfc = bfc, force = force)
+
+#' The single-cell reference used in the xenpanc vignette
+#'
+#' Returns the path of `FullAtlas_3k_Geosketch.rds`, a Seurat object of 3,000
+#' cells: the geosketch of the training set of the PDAC atlas of Oh et al.
+#' (2023, Nature Communications 14, 5226), labelled by `CellType1`. The
+#' first call downloads it (262 MB) from the Open Storage Network (no egress
+#' charge) into the BiocFileCache and checks its MD5; later calls return the
+#' cached path. Pass the path to [seuratToReference()].
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the cached `.rds` file.
+#' @seealso `inst/scripts/make-reference.md` for where the file comes from.
+#' @examples
+#' \dontrun{
+#' ref <- seuratToReference(xenpancReference(), labelCol = "CellType1",
+#'                          drop_types = "Endocrine")
+#' }
+#' @export
+xenpancReference <- function(bfc = NULL, force = FALSE) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    .needPkg("BiocFileCache", "cache the downloaded reference")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/FullAtlas_3k_Geosketch.rds"),
+                    md5 = "c52879f2f65eadd0b476116218dc9d49",
+                    bfc = bfc, force = force)
+}

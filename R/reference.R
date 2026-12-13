@@ -112,6 +112,10 @@ cellTypeReference <- function(counts, labels, source,
 #' as-is; below, it is log-normalised and is inverted using
 #' \code{nCount_RNA}.
 #'
+#' Only \pkg{SeuratObject} is needed, not \pkg{Seurat}, even when the
+#' object holds an \code{SCTAssay} (a class defined in \pkg{Seurat}): the
+#' layers are read from the named assay alone.
+#'
 #' @param x a Seurat object, or a path to an \code{.rds} holding one.
 #' @param labelCol column of the object's metadata holding cell types. An
 #'   object often carries several candidates at different granularities;
@@ -142,13 +146,20 @@ seuratToReference <- function(x, labelCol, drop_types = character(),
     lab <- md[[labelCol]]
     nc  <- md[["nCount_RNA"]]
 
-    lays <- tryCatch(SeuratObject::Layers(x[[assay]]),
-                     error = function(e) character())
+    ## Read layers from the assay, not the Seurat object: GetAssayData() on
+    ## an object saved by an older SeuratObject rebuilds the whole object,
+    ## which needs the class of every assay -- SCTAssay is defined in Seurat,
+    ## so that would require Seurat itself, not just SeuratObject.
+    a <- x[[assay]]
+    if (!identical(colnames(a), rownames(md)))
+        stop("cells of assay '", assay, "' are not in the order of the ",
+             "object's metadata", call. = FALSE)
+    lays <- tryCatch(SeuratObject::Layers(a), error = function(e) character())
     .say(verbose, "%s layers: %s", assay, paste(lays, collapse = ", "))
     m <- NULL; how <- NA_character_
 
     if ("counts" %in% lays) {
-        cand <- SeuratObject::GetAssayData(x, assay = assay, layer = "counts")
+        cand <- SeuratObject::GetAssayData(a, layer = "counts")
         if (length(cand) && length(cand@x)) {
             .say(verbose, "using counts layer (%.1f%% integer, max %.0f)",
                  100 * mean(abs(cand@x %% 1) < 1e-6), max(cand@x))
@@ -158,7 +169,7 @@ seuratToReference <- function(x, labelCol, drop_types = character(),
         }
     }
     if (is.null(m)) {
-        d <- SeuratObject::GetAssayData(x, assay = assay, layer = "data")
+        d <- SeuratObject::GetAssayData(a, layer = "data")
         mx <- max(d@x); mn <- min(d@x)
         fi <- mean(abs(d@x %% 1) < 1e-6)
         .say(verbose, "data layer: range %.3f..%.3f, %.1f%% integer", mn, mx,
@@ -184,7 +195,7 @@ seuratToReference <- function(x, labelCol, drop_types = character(),
             how <- "data layer log-normalised; expm1 * nCount_RNA/1e4, rounded"
         }
     }
-    rm(x); gc()
+    rm(x, a); gc()
 
     m <- .asDgC(m)
     fid <- if (!is.null(nc)) stats::median(Matrix::colSums(m) / nc) else NA_real_

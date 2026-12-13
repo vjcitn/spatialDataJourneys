@@ -10,8 +10,8 @@ cachedZarrStore(url, md5 = NULL, bfc = NULL, force = FALSE)
 \item{url}{character(1), the URL of the zip archive.}
 
 \item{md5}{optional character(1), the archive's expected MD5. Checked
-after download and before unzipping; a mismatch removes the cache
-entry and stops.}
+once, after download and before unzipping; a mismatch removes the
+cache entry and stops.}
 
 \item{bfc}{a `BiocFileCache`; the default is the user's default cache.}
 

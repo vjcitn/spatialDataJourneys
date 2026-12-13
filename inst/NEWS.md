@@ -5,6 +5,12 @@
   the store's path. BiocFileCache is in Suggests.
 * `xenpancStore()`: the vignette's PDAC store, `XZARR`, from the Open
   Storage Network (2.0 GB zip, MD5-checked) via `cachedZarrStore()`.
+* `xenpancReference()`: the vignette's reference, `FullAtlas_3k_Geosketch.rds`
+  (262 MB), from the Open Storage Network, cached and MD5-checked.
+* `seuratToReference()` needs SeuratObject only, not Seurat. It reads
+  layers from the named assay; reading them through the Seurat object made
+  SeuratObject rebuild an object saved by an older version, which loads
+  Seurat to resolve the `SCTAssay` class of the reference's `SCT` assay.
 * `inst/scripts/make-XZARR.md` records the provenance of the `XZARR` store
   used by the `xenpanc` vignette, and `inst/scripts/make-reference.md` that
   of its reference, `FullAtlas_3k_Geosketch.rds`.

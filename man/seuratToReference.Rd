@@ -49,4 +49,8 @@ values are integers. Otherwise the \code{data} layer is classified by
 its maximum: above \code{log_max} it is on a count scale and is used
 as-is; below, it is log-normalised and is inverted using
 \code{nCount_RNA}.
+
+Only \pkg{SeuratObject} is needed, not \pkg{Seurat}, even when the
+object holds an \code{SCTAssay} (a class defined in \pkg{Seurat}): the
+layers are read from the named assay alone.
 }

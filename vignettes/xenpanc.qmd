@@ -66,11 +66,13 @@ Communications* 14, 5226) -- not, despite its name, of the whole atlas --
 downloaded from the Google Drive folder linked from the atlas's repository,
 <https://github.com/rmoffitt/scOh>. Most of its cells come from the Peng
 PDAC data, with smaller contributions from three other studies.
+`xenpancReference()` fetches it (262 MB) from the Open Storage Network into
+the BiocFileCache, checks its MD5 and returns its path.
 `inst/scripts/make-reference.md` records its checksum, contents and what is
 not recorded about how it was made.
 
 ```{r ref}
-ref <- seuratToReference("FullAtlas_3k_Geosketch.rds",
+ref <- seuratToReference(xenpancReference(),
                          labelCol = "CellType1", drop_types = "Endocrine")
 journey(ref)
 ```
