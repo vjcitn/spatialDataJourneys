@@ -156,6 +156,100 @@ with a few cells among the fibroblasts. At 1,333 cells it is nearly half the
 reference, under one coarse label, so the epithelial profile the fit uses is
 an average over distinct states.
 
+Biplots name the genes behind these separations. Each panel draws arrows
+for the 12 genes with the longest loadings in its plane. The first panel is
+the PC1-PC2 plane of the figure above. The second replaces PC2 with PC3,
+because PC3 is the component that splits Epithelium: the two clusters'
+centres differ by about 4 units on PC3 and hardly at all on PC2. Each
+epithelial cluster is labelled at its own median, since a single Epithelium
+median would fall in the gap between them. The clusters are found with
+`kmeans()`, which has a random start, so the chunk sets a seed before
+calling it:
+
+```{r refpca-biplot}
+library(ggplot2)
+pm <- S4Vectors::metadata(ref)$pca$PCA
+x <- SummarizedExperiment::colData(ref)$PCA
+types <- c("Epithelium", "Fibroblast", "Endothelium", "Myeloid",
+           "T.Cells", "B.Cells", "Plasma")
+lab <- factor(SummarizedExperiment::colData(ref)$cell_type, levels = types)
+pal <- setNames(c("#2a78d6", "#eb6834", "#1baf7a", "#eda100",
+                  "#e87ba4", "#008300", "#4a3aa7"), types)
+## kmeans has a random start: seed it here, before the call
+set.seed(20261212)
+ep <- lab == "Epithelium"
+km <- kmeans(x[ep, 1:3], 2, nstart = 10)
+grp <- as.character(lab)
+grp[ep] <- ifelse(km$cluster == which.max(km$centers[, 1]),
+                  "Epithelium (PC1+)", "Epithelium (PC3-)")
+
+biplotPanel <- function(ch, ngenes = 12) {
+    ## the genes with the longest loadings in this plane
+    L <- pm$rotation[, ch]
+    top <- names(sort(sqrt(rowSums(L^2)), decreasing = TRUE))[seq_len(ngenes)]
+    pc <- structure(list(x = x, rotation = pm$rotation[top, , drop = FALSE],
+                         sdev = apply(x, 2, sd), center = FALSE,
+                         scale = FALSE), class = "prcomp")
+    p <- ggbiplot::ggbiplot(pc, choices = ch, scale = 0, groups = lab,
+                            geom.var = "arrow", var.factor = 3,
+                            point.size = 0.7, alpha = 0.35,
+                            vector.args = list(color = "#5f5e5a",
+                                               linewidth = 0.45)) +
+        scale_shape_manual(values = rep(16, 7), guide = "none")
+    ## gene names at the arrow tips and cell types at their medians, in one
+    ## repel layer so that neither can cover the other
+    tips <- NULL
+    for (i in seq_along(p$layers)) {
+        d <- ggplot2::layer_data(p, i)
+        if (all(c("xend", "yend") %in% names(d)) && nrow(d) == length(top))
+            tips <- data.frame(label = top, a = d$xend, b = d$yend,
+                               face = "plain")
+    }
+    cen <- data.frame(label = sort(unique(grp)),
+                      a = tapply(x[, ch[1]], grp, median),
+                      b = tapply(x[, ch[2]], grp, median), face = "bold")
+    p + ggrepel::geom_text_repel(data = rbind(tips, cen),
+                                 aes(a, b, label = label, fontface = face),
+                                 inherit.aes = FALSE, size = 3.2,
+                                 color = "#1f1e1b", bg.color = "#fcfcfb",
+                                 bg.r = 0.15, min.segment.length = 0.3,
+                                 segment.color = "#b4b2a9", seed = 1) +
+        scale_color_manual(values = pal, name = NULL) +
+        labs(x = sprintf("PC%d (%.1f%%)", ch[1], pm$percent_var[ch[1]]),
+             y = sprintf("PC%d (%.1f%%)", ch[2], pm$percent_var[ch[2]])) +
+        theme_minimal(base_size = 11) +
+        theme(panel.grid.minor = element_blank(),
+              panel.grid.major = element_line(color = "#ecebe6"),
+              axis.text = element_text(color = "#5f5e5a"),
+              legend.position = "bottom") +
+        guides(color = guide_legend(nrow = 1,
+                                    override.aes = list(size = 3, alpha = 1)))
+}
+p <- patchwork::wrap_plots(biplotPanel(c(1, 2)), biplotPanel(c(1, 3)),
+                           guides = "collect") &
+    theme(legend.position = "bottom")
+p
+```
+
+![Biplots of the whole-transcriptome reference PCA, PC1 against PC2 (left)
+and PC1 against PC3 (right), with arrows for the 12 genes loading most
+heavily in each plane.](figures/xenpanc-reference-biplot.png)
+
+In the first panel, PC1 runs from immune and housekeeping genes (B2M, CD74)
+to normal ductal genes (FXYD2, SLC4A4, ANXA4, CLU), and PC2 is a stromal
+axis (IGFBP7, MT2A, SPARC, MGP, LGALS1, VIM) shared by fibroblasts and
+endothelium.
+
+In the second panel the epithelium separates. The PC1+ cluster (724 cells) expresses the normal ductal genes FXYD2,
+SLC4A4, CFTR and CLU together with acinar enzymes (PRSS1, CTRB1, CLPS).
+The PC3- cluster (609 cells) expresses KRT19, S100A6, TFF1, LCN2, CEACAM6
+and MUC1, a classical-subtype tumour profile. INS is detected in 93% of
+PC1+ and 55% of PC3- cells, more likely carry-over from islets or ambient
+RNA than real expression in exocrine cells. Of these genes only CEACAM6 is
+on the panel, and none of the 12 arrow genes in the second panel is (of the
+first panel's, IGFBP7 and CD74 are). The fit therefore uses one Epithelium profile averaging normal duct and
+tumour, and the panel offers little with which to tell them apart.
+
 The lymphoid types -- T, B and plasma cells -- overlap on the first two
 components in both views and separate only on later ones. Plasma, at 16
 cells, is too thin to carry a stable profile; this is one of the reasons to

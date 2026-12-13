@@ -16,6 +16,7 @@ Depends: R (>= 4.4.0)
 Imports: methods, stats, tools, utils, Matrix, S4Vectors, SummarizedExperiment,
     SingleCellExperiment, SpatialExperiment
 Suggests: spacexr, SPLIT, spatialdataR, SeuratObject, arrow, dplyr, cluster,
+    ggplot2, ggbiplot, ggrepel, patchwork,
     BiocStyle,
     testthat (>= 3.0.0), knitr, rmarkdown, quarto
 License: Artistic-2.0
