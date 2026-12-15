@@ -4,7 +4,8 @@
   square of the section, cropped from `shapes/cell_boundaries` with
   spatialdataR's `crop()`, shown as an interactive overview of cell
   centroids and a 250 µm zoom of cell outlines (ggplotly), coloured by
-  confident type, uncertain, rejected or not fitted. The hover gives each
+  confident type, uncertain, rejected or not fitted, with nucleus outlines
+  from `shapes/nucleus_boundaries` drawn over the zoom. The hover gives each
   cell's best two-type split from `rctd_weights_unconfident`; doublet-mode
   `weights` are 1 for every singlet by construction. plotly and sf are in
   Suggests.

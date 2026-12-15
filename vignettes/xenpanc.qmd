@@ -350,7 +350,9 @@ library(sf)
 cb <- readShape(file.path(xzarr, "shapes/cell_boundaries"))
 bb <- st_bbox(c(xmin = 12000, xmax = 22000, ymin = 10000, ymax = 20000))
 cells <- st_as_sf(data(crop(cb, bb, j = "global")))
-nrow(cells)
+nb <- readShape(file.path(xzarr, "shapes/nucleus_boundaries"))
+nuclei <- st_as_sf(data(crop(nb, bb, j = "global")))
+c(cells = nrow(cells), nuclei = nrow(nuclei))
 ```
 
 Each cell gets one call. Singlets and certain doublets are shown by their
@@ -407,7 +409,9 @@ toWebGL(ggplotly(p, tooltip = "text"))
 
 Then a 250 µm window at the cell boundaries, simplified to 0.5 µm, which
 halves the page's size without visibly changing any outline. It is centred
-on the lymphoid aggregate at (3,600, 3,200) µm.
+on the lymphoid aggregate at (3,600, 3,200) µm. Cell outlines are drawn in
+white and nucleus outlines in black, so the margin each cell was given
+around its nucleus is visible.
 
 ```{r calls-zoom}
 #| warning: false
@@ -416,8 +420,13 @@ win <- st_as_sfc(st_bbox(c(xmin = ctr[1] - h, xmax = ctr[1] + h,
                            ymin = ctr[2] - h, ymax = ctr[2] + h)))
 zoom <- st_simplify(cells[lengths(st_intersects(cells, win)) > 0, ],
                     dTolerance = 0.5)
-p <- ggplot(zoom) +
-    geom_sf(aes(fill = call, text = hover), colour = NA) +
+nuc <- st_set_geometry(nuclei, st_geometry(nuclei) * matrix(c(1, 0, 0, -1), 2))
+nuc <- st_simplify(nuc[lengths(st_intersects(nuc, win)) > 0, ],
+                   dTolerance = 0.5)
+p <- ggplot() +
+    geom_sf(data = zoom, aes(fill = call, text = hover),
+            colour = "white", linewidth = 0.15) +
+    geom_sf(data = nuc, fill = NA, colour = "black", linewidth = 0.2) +
     scale_fill_manual(values = pal, drop = FALSE) +
     scale_y_continuous(labels = function(b) -b) +
     labs(fill = NULL, x = "x (µm)", y = "y (µm)") +
