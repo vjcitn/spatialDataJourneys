@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.4.
+Started 2026-12-10. Version 0.0.5.
 
 ## Design constraints, already decided — do not relitigate
 

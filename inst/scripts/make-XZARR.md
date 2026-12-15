@@ -36,8 +36,64 @@ against the page.
 
 <https://www.10xgenomics.com/datasets/ffpe-human-ductal-adenocarcinoma-data-with-human-immuno-oncology-profiling-panel-1-standard>
 
-The input was the full Xenium output bundle from that page (about 9.2 GB),
-unzipped to its output directory.
+The input was the full Xenium output bundle from that page, unzipped to its
+output directory. It was downloaded on 2026-11-27 (file time 13:36) to a
+remote host, with a resuming `curl` loop:
+
+```sh
+url="https://cf.10xgenomics.com/samples/xenium/2.0.0/Xenium_V1_Human_Ductal_Adenocarcinoma_FFPE/Xenium_V1_Human_Ductal_Adenocarcinoma_FFPE_outs.zip"
+
+for attempt in $(seq 1 200); do
+  curl -L --fail -C - -O \
+       --connect-timeout 30 \
+       --speed-limit 10240 --speed-time 30 \
+       "$url" && break
+  echo "Attempt $attempt stopped; resuming in 10 s..." >&2
+  sleep 10
+done
+```
+
+| | |
+|---|---|
+| File | `Xenium_V1_Human_Ductal_Adenocarcinoma_FFPE_outs.zip` |
+| Size | 9,196,360,921 bytes |
+| MD5 | `775ff907a295c4567e5bfa074e89d9c1` (on the download host, after download) |
+| Contents | 23 entries, 9,237,149,778 bytes uncompressed |
+
+Its entries are dated 2024-04-02, except `analysis.tar.gz`,
+`aux_outputs.tar.gz` and `cell_feature_matrix.tar.gz` (2024-05-03). The
+largest are `morphology.ome.tif` (6.25 GB), `transcripts.csv.gz`,
+`morphology_focus/morphology_focus_0000.ome.tif` (the only focus image),
+`transcripts.zarr.zip` and `transcripts.parquet`. It includes both
+`cell_boundaries` and `nucleus_boundaries` (`.parquet` and `.csv.gz`) and
+`experiment.xenium` (1,722 bytes).
+
+### The run, from the bundle's `experiment.xenium`
+
+The conversion does not carry `experiment.xenium` into the store; these
+fields were read from the bundle's copy.
+
+| field | value |
+|---|---|
+| `run_name` | Human_Ductal_Adenocarcinoma |
+| `run_start_time` | 2024-02-12T22:39:25Z |
+| `preservation_method` | ffpe |
+| `panel_name` | Xenium Human Immuno-Oncology Profiling (`hImmune_v1`, 380 predesigned targets, 0 custom) |
+| `num_cells` | 235,099 |
+| `pixel_size` | 0.2125 (µm) |
+| `z_step_size` | 3.0 |
+| `instrument_sw_version` | 1.9.1.0 |
+| `analysis_sw_version` | xenium-2.0.0.10 |
+| `analysis_uuid` | 394daee3-0edb-4b22-b7d8-2cf4de747912 |
+| `experiment_uuid` | f049c23d-6851-45fb-b091-32cf22e0ff8c |
+| `segmentation_stain` | `""` (empty) |
+| `morphology_focus_filepath` | morphology_focus/morphology_focus_0000.ome.tif (one channel file) |
+
+So the analysis is Xenium Onboard Analysis 2.0, and no cell-segmentation
+stain was used: cell outlines are DAPI-segmented nuclei expanded outward
+(measured on 3,000 cells: outline-to-own-nucleus reach median 4.51 µm, 99th
+percentile 4.93 µm, consistent with the 5 µm default), split where
+expansions meet. They are not membrane boundaries.
 
 ## Conversion
 
@@ -87,9 +143,8 @@ The table's `obs` columns are `cell_id`, `transcript_counts`,
 
 ## Not yet recorded
 
-- The dataset page's exact title, Xenium Onboard Analysis version (the
-  vignette title says XOA 3.0) and licence terms.
-- The exact bundle file name, and its size and checksum as downloaded.
+- The dataset page's exact title and licence terms.
+- Whether the bundle's MD5 matches any checksum on the 10x dataset page.
 - The arguments passed to `spatialdata_io.xenium()`.
 - The Python version, and the versions of anndata, zarr and dask.
 - The machine and operating system used.

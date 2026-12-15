@@ -1,3 +1,22 @@
+# spatialDataJourneys 0.0.5
+
+* The `xenpanc` vignette has a section "Looking at the calls": a 10,000-pixel
+  square of the section, cropped from `shapes/cell_boundaries` with
+  spatialdataR's `crop()`, shown as an interactive overview of cell
+  centroids and a 250 µm zoom of cell outlines (ggplotly), coloured by
+  confident type, uncertain, rejected or not fitted. The hover gives each
+  cell's best two-type split from `rctd_weights_unconfident`; doublet-mode
+  `weights` are 1 for every singlet by construction. plotly and sf are in
+  Suggests.
+* The vignette notes that the cell outlines are nuclei expanded by about
+  5 µm (no segmentation stain was used), so neighbouring cells meet in
+  straight lines and are not membrane-bounded. Its title gives the analysis
+  version as XOA 2.0 (`xenium-2.0.0.10`), not 3.0.
+* `inst/scripts/make-XZARR.md` records the 10x bundle: URL, retrieval
+  script, date, size and MD5, its contents, and the run's
+  `experiment.xenium` fields, including `segmentation_stain` (empty) and
+  the software versions.
+
 # spatialDataJourneys 0.0.4
 
 * The RCTD cache is keyed by its inputs. `rctdSplitTiled()` keeps the tile

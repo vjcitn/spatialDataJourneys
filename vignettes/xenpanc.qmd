@@ -1,8 +1,8 @@
 ---
-title: "A Xenium XOA 3.0 example, pancreatic cancer (PDAC)"
+title: "A Xenium XOA 2.0 example, pancreatic cancer (PDAC)"
 output: BiocStyle::html_document
 vignette: >
-  %\VignetteIndexEntry{A Xenium XOA 3.0 example, pancreatic cancer (PDAC)}
+  %\VignetteIndexEntry{A Xenium XOA 2.0 example, pancreatic cancer (PDAC)}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
 format:
@@ -330,6 +330,112 @@ was made.
 ```{r result}
 res <- readRDS(xenpancResult())
 ```
+
+# Looking at the calls
+
+A map of the calls shows whether they make anatomical sense. A crop is
+enough, and the cheap way to make one is to crop the element needed, not
+the whole `SpatialData` object: `crop(sd, bb)` also slices the image
+pyramid, both label arrays and 618 MB of transcripts. Cropping the cell
+boundaries alone takes about a second.
+
+The box below is in the `"global"` space, image pixels, which is how a
+region read off the morphology image is specified. `crop()` selects in
+that space and returns the boundaries in their intrinsic space, microns,
+the space of the fitted coordinates; here x from 2,550 to 4,675 and y from
+2,125 to 4,250 µm, 33,375 cells.
+
+```{r crop}
+library(sf)
+cb <- readShape(file.path(xzarr, "shapes/cell_boundaries"))
+bb <- st_bbox(c(xmin = 12000, xmax = 22000, ymin = 10000, ymax = 20000))
+cells <- st_as_sf(data(crop(cb, bb, j = "global")))
+nrow(cells)
+```
+
+Each cell gets one call. Singlets and certain doublets are shown by their
+first type; uncertain doublets, cells RCTD rejected, and cells too shallow
+to fit (absent from `res`) each get a grey, so colour always means a
+confident type. The hover text gives the cell, its class, and its best
+two-type split, from `rctd_weights_unconfident`. Not from `weights`: those
+are RCTD's doublet-mode weights, in which a singlet's (and an uncertain
+doublet's) single weight is 1 by construction, a certain doublet's two
+weights sum to 1, and a reject's are all 0.
+
+```{r calls}
+i <- match(cells$cell_id, colnames(res))
+sc <- res$spot_class[i]
+cells$call <- ifelse(is.na(i), "not fitted",
+              ifelse(sc %in% c("singlet", "doublet_certain"), res$first_type[i],
+              ifelse(sc == "doublet_uncertain", "uncertain", "rejected")))
+## Okabe-Ito for the types; greys for the three kinds of no confident call
+pal <- c(B.Cells = "#E69F00", Endothelium = "#56B4E9", Epithelium = "#009E73",
+         Fibroblast = "#F0E442", Myeloid = "#0072B2", Plasma = "#D55E00",
+         T.Cells = "#CC79A7", uncertain = "#555555", rejected = "#999999",
+         `not fitted` = "#DDDDDD")
+cells$call <- factor(cells$call, levels = names(pal))
+table(cells$call)
+wu <- res$rctd_weights_unconfident
+pair <- function(type) wu[cbind(i, match(type, colnames(wu)))]
+cells$hover <- sprintf("%s<br>%s<br>%s %.2f + %s %.2f",
+                       cells$cell_id, ifelse(is.na(i), "not fitted", sc),
+                       res$first_type[i], pair(res$first_type[i]),
+                       res$second_type[i], pair(res$second_type[i]))
+## image orientation: y increases downwards, as in the morphology image
+cells <- st_set_geometry(cells, st_geometry(cells) * matrix(c(1, 0, 0, -1), 2))
+```
+
+The whole crop, one point per cell at its centroid. A polygon per cell
+here would make a 100 MB page; points in WebGL make a few MB.
+
+```{r calls-overview}
+#| warning: false
+library(ggplot2)
+library(plotly)
+xy <- st_coordinates(st_centroid(st_geometry(cells)))
+pts <- data.frame(x = xy[, 1], y = xy[, 2], call = cells$call,
+                  hover = cells$hover)
+p <- ggplot(pts, aes(x, y, colour = call, text = hover)) +
+    geom_point(size = 0.6) +
+    scale_colour_manual(values = pal, drop = FALSE) +
+    scale_y_continuous(labels = function(b) -b) +
+    coord_equal() +
+    labs(colour = NULL, x = "x (µm)", y = "y (µm)") +
+    theme_minimal()
+toWebGL(ggplotly(p, tooltip = "text"))
+```
+
+Then a 250 µm window at the cell boundaries, simplified to 0.5 µm, which
+halves the page's size without visibly changing any outline. It is centred
+on the lymphoid aggregate at (3,600, 3,200) µm.
+
+```{r calls-zoom}
+#| warning: false
+ctr <- c(3600, -3200); h <- 125
+win <- st_as_sfc(st_bbox(c(xmin = ctr[1] - h, xmax = ctr[1] + h,
+                           ymin = ctr[2] - h, ymax = ctr[2] + h)))
+zoom <- st_simplify(cells[lengths(st_intersects(cells, win)) > 0, ],
+                    dTolerance = 0.5)
+p <- ggplot(zoom) +
+    geom_sf(aes(fill = call, text = hover), colour = NA) +
+    scale_fill_manual(values = pal, drop = FALSE) +
+    scale_y_continuous(labels = function(b) -b) +
+    labs(fill = NULL, x = "x (µm)", y = "y (µm)") +
+    theme_minimal()
+ggplotly(p, tooltip = "text")
+```
+
+Neighbouring outlines meet in straight lines because they are not
+membranes. In this crop the farthest point of a cell's outline lies at most
+4.93 µm from its nucleus for 99% of cells, and between 4.5 and 5.5 µm for
+half of them: the cells are nuclei expanded by about 5 µm, split halfway
+where two expansions meet. Where cells are packed, every mask abuts its
+neighbours and can collect some of their transcripts, a plausible source
+of some doublet calls and of the ambient signal tested below.
+
+The crop holds fibroblast-rich stroma, epithelial glands with plasma
+cells between them, and a lymphoid aggregate of B and T cells. Comparing
+it with the morphology image is the next check.
 
 # 6. Auditing
 
