@@ -65,3 +65,43 @@ test_that("saved random number state restores the stream exactly", {
     put(NULL)
     expect_null(get())
 })
+
+test_that("the RCTD cache entry changes with every input of the fit", {
+    key <- spatialDataJourneys:::.rctdKey
+    cnt <- Matrix::sparseMatrix(i = c(1, 2, 3), j = c(1, 2, 3), x = c(4, 5, 6),
+                                dims = c(3, 3),
+                                dimnames = list(paste0("g", 1:3), paste0("c", 1:3)))
+    xy <- cbind(x = 1:3, y = 3:1)
+    ref <- cnt
+    lab <- factor(c("A", "B", "A"))
+    base <- key(cnt, xy, ref, lab, tileGrid(2L, 2L), rctdParams(), 10, 25)
+    expect_match(base, "^rctd_[0-9a-f]{12}$")
+    expect_identical(base,
+                     key(cnt, xy, ref, lab, tileGrid(2L, 2L), rctdParams(), 10, 25))
+    cnt2 <- cnt; cnt2[1, 1] <- 7
+    lab2 <- factor(c("A", "B", "B"))
+    variants <- c(
+        key(cnt2, xy, ref, lab, tileGrid(2L, 2L), rctdParams(), 10, 25),
+        key(cnt, xy + 1, ref, lab, tileGrid(2L, 2L), rctdParams(), 10, 25),
+        key(cnt, xy, cnt2, lab, tileGrid(2L, 2L), rctdParams(), 10, 25),
+        key(cnt, xy, ref, lab2, tileGrid(2L, 2L), rctdParams(), 10, 25),
+        key(cnt, xy, ref, lab, tileGrid(3L, 2L), rctdParams(), 10, 25),
+        key(cnt, xy, ref, lab, tileGrid(2L, 2L), rctdParams(ref_UMI_min = 50), 10, 25),
+        key(cnt, xy, ref, lab, tileGrid(2L, 2L), rctdParams(), 11, 25))
+    expect_false(any(variants == base))
+    expect_identical(anyDuplicated(variants), 0L)
+})
+
+test_that("a cache written before keying is reported, not reused", {
+    chk <- spatialDataJourneys:::.legacyCacheCheck
+    d <- tempfile("sdjcache_")
+    dir.create(file.path(d, "tiles"), recursive = TRUE)
+    on.exit(unlink(d, recursive = TRUE))
+    saveRDS(list(), file.path(d, "pooled.rds"))
+    expect_warning(chk(tileCache(d), "rctd_000000000000"),
+                   "move those files into")
+    dir.create(file.path(d, "rctd_000000000000"))
+    expect_silent(chk(tileCache(d), "rctd_000000000000"))
+    unlink(file.path(d, c("tiles", "pooled.rds")), recursive = TRUE)
+    expect_silent(chk(tileCache(d), "rctd_111111111111"))
+})

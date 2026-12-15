@@ -12,8 +12,8 @@
 #'
 #' @param url character(1), the URL of the zip archive.
 #' @param md5 optional character(1), the archive's expected MD5. Checked
-#'   once, after download and before unzipping; a mismatch removes the
-#'   cache entry and stops.
+#'   after download; a download is added to the cache only when complete
+#'   and matching, so an interrupted or corrupt one is never reused.
 #' @param bfc a `BiocFileCache`; the default is the user's default cache.
 #' @param force logical(1); `TRUE` re-downloads and re-unzips.
 #' @return character(1), the path of the unzipped store.
@@ -33,7 +33,8 @@ cachedZarrStore <- function(url, md5 = NULL, bfc = NULL, force = FALSE) {
     if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
 
     if (force) {
-        hit <- BiocFileCache::bfcquery(bfc, url, field = "fpath", exact = TRUE)
+        hit <- BiocFileCache::bfcquery(bfc, url, field = c("rname", "fpath"),
+                                       exact = TRUE)
         if (nrow(hit))
             unlink(.unzipDir(BiocFileCache::bfcrpath(bfc, rids = hit$rid[1L])),
                    recursive = TRUE)
@@ -44,29 +45,44 @@ cachedZarrStore <- function(url, md5 = NULL, bfc = NULL, force = FALSE) {
     .findStore(exdir)
 }
 
-## Path of `url` in `bfc`, downloading it if absent (or if `force`). The MD5
-## is checked once, after a download; a mismatch removes the entry and stops.
+## Path of `url` in `bfc`, downloading it if absent (or if `force`).
+##
+## The download goes to a temporary file in the cache directory and is
+## registered only once complete and, given `md5`, verified; so an
+## interrupted or corrupt download never becomes a cache entry that later
+## calls would return unchecked. Entries are found by URL, as `rname` or
+## `fpath`, which also finds entries added by `bfcadd(fpath = url)`.
 .cachedDownload <- function(url, md5, bfc, force) {
-    hit <- BiocFileCache::bfcquery(bfc, url, field = "fpath", exact = TRUE)
-    if (force && nrow(hit)) {
+    hit <- BiocFileCache::bfcquery(bfc, url, field = c("rname", "fpath"),
+                                   exact = TRUE)
+    if (nrow(hit)) {
+        path <- unname(BiocFileCache::bfcrpath(bfc, rids = hit$rid[1L]))
+        if (!force && file.exists(path)) return(path)
+        unlink(path)
         BiocFileCache::bfcremove(bfc, hit$rid)
-        hit <- hit[0L, ]
     }
-    if (nrow(hit))
-        return(unname(BiocFileCache::bfcrpath(bfc, rids = hit$rid[1L])))
-    path <- BiocFileCache::bfcadd(bfc, rname = basename(url), fpath = url,
-                                  rtype = "web")
-    rid <- names(path)
-    path <- unname(path)
+
+    tmp <- tempfile("download_", tmpdir = BiocFileCache::bfccache(bfc))
+    on.exit(unlink(tmp))
+    op <- options(timeout = max(3600, getOption("timeout")))
+    status <- utils::download.file(url, tmp, mode = "wb", quiet = TRUE)
+    options(op)
+    if (status != 0L || !file.exists(tmp))
+        stop("download of ", url, " failed", call. = FALSE)
     if (!is.null(md5)) {
-        got <- unname(tools::md5sum(path))
-        if (!identical(tolower(got), tolower(md5))) {
-            BiocFileCache::bfcremove(bfc, rid)
+        got <- unname(tools::md5sum(tmp))
+        if (!identical(tolower(got), tolower(md5)))
             stop("MD5 of the download is ", got, ", expected ", md5,
-                 "; the cache entry was removed.", call. = FALSE)
-        }
+                 "; nothing was cached.", call. = FALSE)
     }
-    path
+
+    path <- BiocFileCache::bfcnew(bfc, rname = url,
+                                  ext = paste0("_", basename(url)))
+    if (!file.rename(tmp, path)) {
+        BiocFileCache::bfcremove(bfc, names(path))
+        stop("could not move the download into the cache", call. = FALSE)
+    }
+    unname(path)
 }
 
 ## The unzipped store lives beside its archive in the cache directory, so
@@ -148,5 +164,40 @@ xenpancReference <- function(bfc = NULL, force = FALSE) {
     .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
                            "BiocXenZarr/FullAtlas_3k_Geosketch.rds"),
                     md5 = "c52879f2f65eadd0b476116218dc9d49",
+                    bfc = bfc, force = force)
+}
+
+#' The fitted result of the xenpanc vignette
+#'
+#' Returns the path of `xenpanc_result_0.0.4.rds`, the object
+#' [rctdSplitTiled()] returned for the vignette's section and reference: a
+#' `SingleCellExperiment` of 375 genes by 217,244 fitted cells, with the
+#' `X` and `purified` assays, the RCTD and SPLIT results in `colData`, and
+#' the per-tile diagnostics and journey in `metadata`. The fit takes one to
+#' three hours on a laptop; this lets the auditing steps run without it.
+#' The first call downloads it (54 MB) from the Open Storage Network (no egress charge)
+#' into the BiocFileCache and checks its MD5; later calls return the cached
+#' path.
+#'
+#' RCTD is not deterministic, and this is the result of one run, made with
+#' `set.seed(20261212)` before the call, as in the vignette. A re-fit with
+#' that seed and the same software should reproduce it; a re-fit without
+#' it will differ in a few hundred cells.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the cached `.rds` file.
+#' @seealso `inst/scripts/make-result.md` for how the result was made.
+#' @examples
+#' \dontrun{
+#' res <- readRDS(xenpancResult())
+#' }
+#' @export
+xenpancResult <- function(bfc = NULL, force = FALSE) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    .needPkg("BiocFileCache", "cache the downloaded result")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/xenpanc_result_0.0.4.rds"),
+                    md5 = "13a0a7ae9d8eeb83400c1212b36d4202",
                     bfc = bfc, force = force)
 }

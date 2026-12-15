@@ -288,7 +288,7 @@ res <- rctdSplitTiled(spe, ref,
                       rctd  = rctdParams(ref_UMI_min = 25),
                       split = splitParams(),
                       cache = tileCache("cache"))
-metadata(res)$tiles
+S4Vectors::metadata(res)$tiles
 ```
 
 The fit is not deterministic, and the `set.seed()` above is what makes it
@@ -309,12 +309,27 @@ cells reached 25 GB resident on a 32 GB machine and began thrashing, while
 two workers peaked at 2 GB. Hence `max_cores = 2` as a default.
 
 Each tile is written with write-then-rename and skipped on re-run, so a
-multi-hour fit survives interruption. The per-tile `sigma` is in
+multi-hour fit survives interruption. The tiles and the pooled fit are kept
+under `cache/rctd_<digest>`, named by a digest of the section, the
+reference, the tiling and the RCTD parameters, so changing any of them
+starts a new fit instead of silently resuming an old one; the SPLIT result
+is keyed the same way. A second run of this vignette with the cache in
+place reads everything back in seconds. The per-tile `sigma` is in
 `metadata(res)$tiles`, read from the fitted object and cross-checked against
 RCTD's console output, which builds differ on where they print. The rest of
 RCTD's per-tile state -- its configuration, the fitted platform effect, the
 differentially expressed gene lists, and the log of the sigma search -- is in
 `metadata(res)$rctd_tiles`.
+
+The cache is for resuming work, not for sharing it. The result itself is
+published: `xenpancResult()` fetches the object this call returned (54 MB,
+from the Open Storage Network, cached and MD5-checked), so the auditing
+below can run without the fit. `inst/scripts/make-result.md` records how it
+was made.
+
+```{r result}
+res <- readRDS(xenpancResult())
+```
 
 # 6. Auditing
 
@@ -323,7 +338,7 @@ cell-level conclusion rests on it.
 
 ```{r panelqc}
 pq <- panelQC(file.path(xzarr, "points/transcripts/points.parquet"))
-metadata(pq)$control_classes
+S4Vectors::metadata(pq)$control_classes
 subset(pq, !is_control & nzchar(flags))
 ```
 
@@ -340,9 +355,13 @@ enriched for something, ask whether its enrichment across all genes tracks
 how badly each gene localises:
 
 ```{r ambient}
+## the subset from NOTES-pdac-section.md: CEACAM8+ but CEACAM6- cells
+m <- SummarizedExperiment::assay(res, "X")
+suspect <- colnames(res)[m["CEACAM8", ] > 0 & m["CEACAM6", ] == 0]
+length(suspect)
 ag <- ambientGradedEnrichment(res, cells = suspect, localization = pq)
-metadata(ag)$rho
-metadata(ag)$interpretation
+S4Vectors::metadata(ag)$rho
+S4Vectors::metadata(ag)$interpretation
 ```
 
 A strong positive association means the subset consists of masks that
@@ -359,8 +378,8 @@ Then cell level.
 cellTypeQC(res, markers = list(B.Cells = "MS4A1", Epithelium = "EPCAM",
                                T.Cells = "CD3E"))
 pa <- purificationAudit(res, ref)
-metadata(pa)$retained_in_own_type_bins
-metadata(pa)$destroyed
+S4Vectors::metadata(pa)$retained_in_own_type_bins
+S4Vectors::metadata(pa)$destroyed
 ```
 
 `purificationAudit` separates two outcomes that an overall removal fraction

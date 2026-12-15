@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.3.
+Started 2026-12-10. Version 0.0.4.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -72,6 +72,11 @@ Started 2026-12-10. Version 0.0.3.
 - **A multi-platform reference is legitimately non-integer** (plate-based
   constituents carry estimated counts). Hence `require_int = FALSE`. Do not
   add an integrality assertion stricter than RCTD's own.
+- **Two caches, two purposes.** `tileCache()` is for resuming work: since
+  0.0.4 the RCTD fit lives in `<dir>/rctd_<digest>` keyed on its inputs,
+  and SPLIT in `split_<digest>.rds`. Sharing a result means publishing the
+  returned object (`xenpancResult()`, `inst/scripts/make-result.md`), never
+  the cache directory, whose layout is internal.
 - **`max_cores = 2`**: memory scales with cells per fork, not fork count.
   Eight workers on ~10,000-cell tiles reached 25 GB resident on a 32 GB
   machine and thrashed; two peaked at 2 GB, 2.6 min/tile, ~75 min total for

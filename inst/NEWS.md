@@ -1,3 +1,27 @@
+# spatialDataJourneys 0.0.4
+
+* The RCTD cache is keyed by its inputs. `rctdSplitTiled()` keeps the tile
+  grid, per-tile fits and pooled fit in `<cache dir>/rctd_<digest>`, the
+  digest covering the section's counts and coordinates, the reference's
+  counts and labels, the tiling and `rctdParams()`. Changing any of them
+  starts a new fit; before, a changed reference or parameter resumed the
+  old fit silently. The entry name is in the journey. A cache written by
+  an earlier version is not used; a warning names the subdirectory to move
+  it into if it came from the same inputs.
+* `xenpancResult()`: the vignette's fitted result (54 MB), published on the
+  Open Storage Network, cached and MD5-checked, so the auditing steps run
+  without a fit of one to three hours. Its provenance is in
+  `inst/scripts/make-result.md`.
+* `cachedZarrStore()`, `xenpancStore()` and `xenpancReference()` register
+  a download only after it is complete and its MD5 matches, so an
+  interrupted download is never returned from the cache. Entries are
+  found by URL as `rname` or `fpath`, and an entry whose file has vanished
+  is downloaded again.
+* The `xenpanc` vignette calls `S4Vectors::metadata()` throughout, so a
+  script extracted from it runs with only `spatialDataJourneys` attached,
+  and its ambient-enrichment chunk defines the CEACAM8+/CEACAM6- subset it
+  tests.
+
 # spatialDataJourneys 0.0.3
 
 * `cachedZarrStore(url, md5 =)`: downloads a zipped Zarr store into a

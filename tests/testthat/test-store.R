@@ -39,3 +39,38 @@ test_that(".cachedDownload caches a plain file and checks MD5 once", {
                  "MD5")
     expect_identical(length(BiocFileCache::bfcinfo(bfc)$rid), 0L)
 })
+
+test_that(".cachedDownload never caches an unverified download", {
+    skip_if_not_installed("BiocFileCache")
+    f <- tempfile(fileext = ".rds")
+    saveRDS(letters, f)
+    cdir <- tempfile()
+    bfc <- BiocFileCache::BiocFileCache(cdir, ask = FALSE)
+    u <- paste0("file://", f)
+    before <- list.files(cdir)
+
+    expect_error(.cachedDownload(u, md5 = "00", bfc = bfc, force = FALSE),
+                 "nothing was cached")
+    expect_identical(length(BiocFileCache::bfcinfo(bfc)$rid), 0L)
+    expect_identical(list.files(cdir), before)
+
+    ## an entry whose file has gone is downloaded again, not returned
+    p <- .cachedDownload(u, md5 = NULL, bfc = bfc, force = FALSE)
+    unlink(p)
+    p2 <- .cachedDownload(u, md5 = unname(tools::md5sum(f)), bfc = bfc,
+                          force = FALSE)
+    expect_identical(readRDS(p2), letters)
+    expect_identical(length(BiocFileCache::bfcinfo(bfc)$rid), 1L)
+})
+
+test_that(".cachedDownload finds an entry made by bfcadd(fpath = url)", {
+    skip_if_not_installed("BiocFileCache")
+    f <- tempfile(fileext = ".rds")
+    saveRDS(1:3, f)
+    bfc <- BiocFileCache::BiocFileCache(tempfile(), ask = FALSE)
+    u <- paste0("file://", f)
+    old <- unname(BiocFileCache::bfcadd(bfc, rname = basename(u), fpath = u,
+                                        rtype = "web"))
+    expect_identical(.cachedDownload(u, md5 = NULL, bfc = bfc, force = FALSE),
+                     old)
+})

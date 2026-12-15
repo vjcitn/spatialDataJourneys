@@ -92,6 +92,32 @@
     substr(unname(tools::md5sum(f)), 1L, n)
 }
 
+## Name of the cache subdirectory for one RCTD fit: a digest of the
+## counts and coordinates of the section, the reference counts and labels
+## (restricted to the shared genes), the tiling specification, the RCTD
+## parameters and the depth floors derived from the data.
+.rctdKey <- function(counts, xy, ref_counts, labels, tiles, rctd, umi, umis)
+    paste0("rctd_", .hashKey(list(counts = counts, xy = xy,
+                                  ref_counts = ref_counts, labels = labels,
+                                  tiles = tiles, rctd = rctd,
+                                  UMI_min = umi, UMI_min_sigma = umis)))
+
+## Before 0.0.4 the grid, tiles and pooled fit were written to the top of
+## the cache directory and found by name alone. They are never used now,
+## since nothing says what inputs produced them; say how to adopt them.
+.legacyCacheCheck <- function(cache, rkey) {
+    old <- file.path(cache$dir, c("tiles.rds", "tiles", "pooled.rds"))
+    old <- old[file.exists(old)]
+    if (length(old) && !file.exists(file.path(cache$dir, rkey)))
+        warning("cache directory '", cache$dir, "' holds an RCTD fit ",
+                "written before spatialDataJourneys 0.0.4 (",
+                paste(basename(old), collapse = ", "), "), which is not ",
+                "used because nothing records its inputs. If it was made ",
+                "from these same inputs, move those files into '",
+                file.path(cache$dir, rkey), "' to reuse it.", call. = FALSE)
+    invisible(old)
+}
+
 ## Rows of a cells x types weight matrix whose sum is off 1 by more than
 ## rounding. A non-finite sum, e.g. an all-zero row later divided by its
 ## sum, counts as off.
@@ -245,8 +271,6 @@ rctdSplitTiled <- function(x, reference,
     if (isTRUE(split$run)) .needPkg("SPLIT", "purify the deconvolution result")
 
     dir.create(cache$dir, showWarnings = FALSE, recursive = TRUE)
-    tdir <- file.path(cache$dir, "tiles")
-    dir.create(tdir, showWarnings = FALSE, recursive = TRUE)
 
     an  <- .countsName(x)
     cnt <- .asDgC(SummarizedExperiment::assay(x, an))
@@ -283,9 +307,22 @@ rctdSplitTiled <- function(x, reference,
         colData = S4Vectors::DataFrame(cell_type = lab,
                                        row.names = colnames(refm)))
 
+    ## The grid, tiles and pooled fit live in a subdirectory named by a
+    ## digest of everything the fit depends on, so changing the reference,
+    ## the parameters, the cells or the tiling starts a new fit rather than
+    ## resuming a stale one.
+    rkey <- .rctdKey(cnt[g, , drop = FALSE], xy, refm[g, , drop = FALSE],
+                     lab, tiles, rctd, umi, umis)
+    .legacyCacheCheck(cache, rkey)
+    fcache <- cache
+    fcache$dir <- file.path(cache$dir, rkey)
+    tdir <- file.path(fcache$dir, "tiles")
+    dir.create(tdir, showWarnings = FALSE, recursive = TRUE)
+    .say(verbose, "RCTD cache entry %s", rkey)
+
     ## The tiling is cached too, so a resumed run uses the same partition
     ## the finished tiles were computed under.
-    tl <- .cached(cache, "tiles", makeTiles(xy, tiles), verbose)
+    tl <- .cached(fcache, "tiles", makeTiles(xy, tiles), verbose)
     .say(verbose, "%d tiles, %d-%d cells each", length(tl),
          min(lengths(tl)), max(lengths(tl)))
 
@@ -403,7 +440,7 @@ rctdSplitTiled <- function(x, reference,
 
     ## Pooling. Tiles can see different cell-type subsets, so weight
     ## matrices are padded to the union before binding.
-    pooled <- .cached(cache, "pooled", {
+    pooled <- .cached(fcache, "pooled", {
         cds <- vector("list", nt)
         ws <- lapply(stats::setNames(.rctdWeights, .rctdWeights),
                      function(a) vector("list", nt))
@@ -538,6 +575,7 @@ rctdSplitTiled <- function(x, reference,
         sprintf("rctd: %s", .fmtParams(rctd)),
         sprintf("UMI_min=%d UMI_min_sigma=%d (derived=%s)", umi, umis,
                 is.null(rctd$UMI_min)),
+        sprintf("rctd cache entry %s", rkey),
         sprintf("split: %s", if (isTRUE(split$run)) .fmtParams(split) else "not run"),
         if (!is.null(skey)) sprintf("split cache entry %s", skey),
         if (rng_restored)

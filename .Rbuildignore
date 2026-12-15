@@ -1,0 +1,11 @@
+^\.gitignore$
+^CLAUDE\.md$
+^NOTES-pdac-section\.md$
+^_pkgdown\.yml$
+^docs$
+^pancJourney1\.zip$
+^vignettes/cache$
+^vignettes/xenpanc_files$
+^vignettes/xenpanc\.html$
+^vignettes/xenpanc\.R$
+^vignettes/spatialDataJourneys_files$
