@@ -457,6 +457,103 @@ The crop holds fibroblast-rich stroma, epithelial glands with plasma
 cells between them, and a lymphoid aggregate of B and T cells. Comparing
 it with the morphology image is the next check.
 
+## Against the H&E
+
+10x publishes an H&E image of the same section, taken after the Xenium
+run, with a 3x3 affine alignment to the morphology image. Both are 10x
+downloads beside the output bundle, not part of the store; the image is
+2 GB. Two 250 µm windows of it, resampled onto the micron frame at
+0.25 µm per pixel, are in the package, made by `inst/scripts/he_patch.py`
+as recorded in `inst/scripts/make-he-tiles.md`. Seen at low power, the
+section has a band of duodenal villi along the top (the epithelium there
+is CEACAM6-negative and expresses CDX2, REG4 and TFF3), invasive carcinoma
+in desmoplastic stroma over the right two-thirds, and stroma with lymphoid
+follicles on the left. The crop above is mostly villi, submucosa and one
+follicle; the windows below are chosen to show what the calls can and
+cannot say.
+
+Each window is drawn three times: the H&E; the H&E with cell outlines
+coloured by call and nuclei in black; and the calls alone. The outlines
+are cropped from the same shape elements as above.
+
+```{r he-windows}
+#| warning: false
+#| fig-width: 15
+#| fig-height: 5.6
+library(patchwork)
+he_window <- function(tile, centre, h = 125) {
+    img <- jpeg::readJPEG(system.file("extdata", tile,
+                                      package = "spatialDataJourneys"))
+    cx <- centre[1]; cy <- centre[2]
+    ## microns to "global" (image pixels) for crop()
+    bb <- st_bbox(c(xmin = cx - h, xmax = cx + h,
+                    ymin = cy - h, ymax = cy + h) / 0.2125)
+    flip <- function(g) st_set_geometry(g, st_geometry(g) * matrix(c(1, 0, 0, -1), 2))
+    w <- flip(st_as_sf(data(crop(cb, bb, j = "global"))))
+    n <- flip(st_as_sf(data(crop(nb, bb, j = "global"))))
+    i <- match(w$cell_id, colnames(res))
+    sc <- res$spot_class[i]
+    w$call <- factor(ifelse(is.na(i), "not fitted",
+              ifelse(sc %in% c("singlet", "doublet_certain"), res$first_type[i],
+              ifelse(sc == "doublet_uncertain", "uncertain", "rejected"))),
+              levels = names(pal))
+    frame <- list(coord_sf(xlim = c(cx - h, cx + h), ylim = c(-cy - h, -cy + h),
+                           expand = FALSE, datum = NA),
+                  theme_void())
+    he <- annotation_raster(img, xmin = cx - h, xmax = cx + h,
+                            ymin = -cy - h, ymax = -cy + h)
+    p1 <- ggplot() + he + frame +
+        ggtitle(sprintf("H&E, centre (%d, %d) µm", cx, cy))
+    p2 <- ggplot() + he +
+        geom_sf(data = n, fill = NA, colour = "black", linewidth = 0.15) +
+        geom_sf(data = w, aes(colour = call), fill = NA, linewidth = 0.3) +
+        scale_colour_manual(values = pal, drop = FALSE, guide = "none") +
+        frame + ggtitle("outlines coloured by call")
+    p3 <- ggplot() +
+        geom_sf(data = w, aes(fill = call), colour = "white", linewidth = 0.1) +
+        geom_sf(data = n, fill = NA, colour = "black", linewidth = 0.12) +
+        scale_fill_manual(values = pal, drop = FALSE) +
+        frame + labs(title = "calls", fill = NULL)
+    print(table(w$call))
+    p1 + p2 + p3
+}
+he_window("he_tumour_sheet.jpg", c(9800, 4400))
+```
+
+**Carcinoma.** The upper right is moderately differentiated
+adenocarcinoma: large cells with vesicular nuclei around glandular lumens
+holding debris. The lower left is desmoplastic stroma with an
+inflammatory infiltrate. What the calls get right is the large scale:
+the tumour is called Epithelium nearly cell for cell, and the stroma
+Fibroblast and Myeloid. What they cannot say:
+
+- *Tumour or not.* The reference has no malignant class, so carcinoma is
+  "Epithelium", the same label as the normal villi. Distinguishing them
+  takes markers, CEACAM6 among them, not the call.
+- *Cell extent.* Tumour cells are much larger than a nucleus plus 5 µm;
+  the outlines leave much of their cytoplasm, and its transcripts,
+  unassigned.
+- *The infiltrate.* The small cells in the stroma, many with dark,
+  apparently segmented nuclei, are mostly rejected or not fitted (186 of
+  the window's 650 cells are), and most of the others are called Myeloid.
+  They carry few counts, and the reference has no granulocyte class to
+  assign them to.
+
+```{r he-junction}
+#| warning: false
+#| fig-width: 15
+#| fig-height: 5.6
+he_window("he_junction.jpg", c(6750, 2150))
+```
+
+**Lymphoid tissue.** In the H&E, almost the whole window is a uniform
+sheet of small lymphocytes. The calls divide it into a B-cell follicle and
+a T-cell zone with a sharp boundary, which the stain does not show, and
+place stroma and a few epithelial cells in the lower right corner. This is
+what the transcripts add to the histology. Its cost is visible too:
+scattered rejections among the lymphocytes, whose small nuclei and thin
+expansions collect too few counts to fit.
+
 # 6. Auditing
 
 Molecule level first, because it can disqualify a gene before any

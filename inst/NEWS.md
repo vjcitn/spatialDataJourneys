@@ -1,3 +1,16 @@
+# spatialDataJourneys 0.0.6
+
+* The `xenpanc` vignette has a subsection "Against the H&E". It draws the
+  calls over two 250 µm windows of the 10x H&E image: carcinoma with
+  desmoplastic stroma, and a lymphoid B/T junction. Each window shows what
+  the calls can and cannot say. The windows are 1000-pixel JPEG tiles in
+  `inst/extdata` (610 kB together); the 2 GB image is not distributed.
+  `inst/scripts/he_patch.py` makes the tiles. It takes the image and its
+  alignment from the environment variables `XENPANC_HE` and
+  `XENPANC_HE_ALIGNMENT` and stops if either is unset.
+  `inst/scripts/make-he-tiles.md` records the sources, MD5s, the alignment
+  and the commands. jpeg is in Suggests.
+
 # spatialDataJourneys 0.0.5
 
 * The `xenpanc` vignette has a section "Looking at the calls": a 10,000-pixel
