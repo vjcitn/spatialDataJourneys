@@ -429,9 +429,20 @@ Neighbouring outlines meet in straight lines because they are not
 membranes. In this crop the farthest point of a cell's outline lies at most
 4.93 µm from its nucleus for 99% of cells, and between 4.5 and 5.5 µm for
 half of them: the cells are nuclei expanded by about 5 µm, split halfway
-where two expansions meet. Where cells are packed, every mask abuts its
+where two expansions meet. That is the last of Xenium's three segmentation
+modes, used when no cell-boundary or interior stain applies: "nuclear
+expansion by a fixed distance (5 µm since v2.0, previously 15 µm), or until
+another boundary is encountered" ([Segmentation](https://bioconductor.org/books/release/OSTA/pages/img-segmentation.html)
+chapter of *Orchestrating Spatial Transcriptomics Analysis with
+Bioconductor*; Crowell, Dong et al., *bioRxiv* 2025,
+[doi:10.1101/2025.11.20.688607](https://doi.org/10.1101/2025.11.20.688607)).
+This run used no such stain: its `experiment.xenium` has an empty
+`segmentation_stain` and analysis version `xenium-2.0.0.10` (see
+`inst/scripts/make-XZARR.md`). Where cells are packed, every mask abuts its
 neighbours and can collect some of their transcripts, a plausible source
-of some doublet calls and of the ambient signal tested below.
+of some doublet calls and of the ambient signal tested below. The same
+chapter's "Spatial bleeding" section summarizes how such mixing distorts
+downstream analysis.
 
 The crop holds fibroblast-rich stroma, epithelial glands with plasma
 cells between them, and a lymphoid aggregate of B and T cells. Comparing

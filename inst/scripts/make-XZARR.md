@@ -57,7 +57,7 @@ done
 |---|---|
 | File | `Xenium_V1_Human_Ductal_Adenocarcinoma_FFPE_outs.zip` |
 | Size | 9,196,360,921 bytes |
-| MD5 | `775ff907a295c4567e5bfa074e89d9c1` (on the download host, after download) |
+| MD5 | `775ff907a295c4567e5bfa074e89d9c1` (on the download host, after download; matches the MD5 listed on the 10x dataset page) |
 | Contents | 23 entries, 9,237,149,778 bytes uncompressed |
 
 Its entries are dated 2024-04-02, except `analysis.tar.gz`,
@@ -144,7 +144,6 @@ The table's `obs` columns are `cell_id`, `transcript_counts`,
 ## Not yet recorded
 
 - The dataset page's exact title and licence terms.
-- Whether the bundle's MD5 matches any checksum on the 10x dataset page.
 - The arguments passed to `spatialdata_io.xenium()`.
 - The Python version, and the versions of anndata, zarr and dask.
 - The machine and operating system used.

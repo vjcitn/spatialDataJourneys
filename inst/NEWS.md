@@ -10,8 +10,10 @@
   Suggests.
 * The vignette notes that the cell outlines are nuclei expanded by about
   5 µm (no segmentation stain was used), so neighbouring cells meet in
-  straight lines and are not membrane-bounded. Its title gives the analysis
-  version as XOA 2.0 (`xenium-2.0.0.10`), not 3.0.
+  straight lines and are not membrane-bounded, citing the Segmentation
+  chapter of *Orchestrating Spatial Transcriptomics Analysis with
+  Bioconductor* (OSTA) for Xenium's segmentation modes. Its title gives the
+  analysis version as XOA 2.0 (`xenium-2.0.0.10`), not 3.0.
 * `inst/scripts/make-XZARR.md` records the 10x bundle: URL, retrieval
   script, date, size and MD5, its contents, and the run's
   `experiment.xenium` fields, including `segmentation_stain` (empty) and
