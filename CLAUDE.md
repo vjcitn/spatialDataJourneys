@@ -61,10 +61,18 @@ Started 2026-12-10. Version 0.0.6.
   `.countsName()` / `.coordsOf()` in `R/assert.R` resolve these; results
   keep the input's class (`x[g, cells]` plus columns). `asSpatialExperiment()`
   was removed on 2026-12-11 by decision — do not reintroduce a coercion step.
-- **spatialdataR 1.0.0 has no write path.** `setTable()` adds a table to an
-  in-memory `SpatialData`; persisting to Zarr would need Rarr/ZarrArray
-  plus anndataR by hand. Treat that as a separate project. Vince is a
-  co-author of spatialdataR.
+- **spatialdataR 1.0.0 has no write path; devel does.** `writeTable(x, i)`
+  (PR #301, merged 2026-12-14, needs Rarr >= 2.3.11) rewrites an EXISTING
+  version-0.2 table in place via anndataR. Demonstrated 2026-12-17 in
+  `../sdr_write_demo/` on a `cp -cR` clone of XZARR (never write into the
+  cached store): 14 RCTD columns round-trip in R and Python spatialdata 0.9.
+  Until HelenaLC/spatialdataR#312 is fixed: pass `i = 1` (default `NULL`
+  fails); realize reducedDims first (`as.matrix`), or `obsm/spatial` is
+  silently dropped and the store becomes unreadable; Python loses
+  `uns["spatialdata_attrs"]`; and it deletes the old table before
+  `file.rename()` from `tempdir()`, so keep stores on the same volume.
+  Python needs zarr >= 3 (a venv), not the system spatialdata 0.3.
+  Vince is a co-author of spatialdataR.
 - **An SCTransform'd Seurat object's `data` layer may BE the counts** —
   `NormalizeData` was never run on the RNA assay. Inverting a
   normalisation that never happened gives values around e^42 and passes
