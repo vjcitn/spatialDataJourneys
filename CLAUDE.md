@@ -63,8 +63,8 @@ Started 2026-12-10. Version 0.0.6.
   was removed on 2026-12-11 by decision — do not reintroduce a coercion step.
 - **spatialdataR 1.0.0 has no write path; devel does.** `writeTable(x, i)`
   (PR #301, merged 2026-12-14, needs Rarr >= 2.3.11) rewrites an EXISTING
-  version-0.2 table in place via anndataR. Demonstrated 2026-12-17 in
-  `../sdr_write_demo/` on a `cp -cR` clone of XZARR (never write into the
+  version-0.2 table in place via anndataR. Demonstrated 2026-12-17 with
+  `inst/scripts/viz/write_calls.R` on a `cp -cR` clone of XZARR (never write into the
   cached store): 14 RCTD columns round-trip in R and Python spatialdata 0.9.
   Until HelenaLC/spatialdataR#312 is fixed: pass `i = 1` (default `NULL`
   fails); realize reducedDims first (`as.matrix`), or `obsm/spatial` is
@@ -137,8 +137,25 @@ destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8). Those SPLIT figures
 purified every fitted cell; with the default
 `splitParams(cell_classes = c("singlet", "doublet_certain"))` 186,093 cells
 are purified and 85.4% of counts retained overall (84.3% on the purified
-cells, 84.2% for the old run on the same cells). Reproduced 2026-12-12 in
-`../run_0.0.3/` (0.0.3, unseeded): within RCTD's sampling noise.
+cells, 84.2% for the old run on the same cells). Reproduced 2026-12-12
+with 0.0.3 (unseeded): within RCTD's sampling noise.
+
+**`inst/scripts/viz/`** holds standalone scripts, not package code, that
+show how each transcript entered RCTD's call on the xenpanc section
+(recipe: `make-section-view.md`). The main one is `runsec.sh`
+(`section_tx.R` precompute + `section_view.py`): a whole-section napari
+view of the calls over the H&E, loading transcripts once zoomed in. The
+others are a one-region napari view, plotly/Shiny views sharing
+`txwindow.R`, and `write_calls.R`, which writes the calls into a store
+copy with `writeTable()`. The hover logic lives twice:
+`.tx_explain()` in `txwindow.R` and `Explainer` in `section_view.py`.
+Change both together. Inputs come from env vars (`XENPANC_PY`,
+`XENPANC_CALLS_STORE`, `XENPANC_SECTION_TX`, optional `XENPANC_HE*`,
+`SDR_LIB`, `SDJ_SRC`), never paths. The Python side needs the Zarr-v3
+stack in `requirements.txt`; napari 0.10 specifics (no
+`scale_bar.unit`, multiscale `get_value` returns a tuple,
+`viewer.camera` deprecated) are handled in `section_view.py`.
+`napari_spatialdata.Interactive.add_element()` hangs; use plain napari.
 
 ## Open items
 
