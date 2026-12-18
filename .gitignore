@@ -2,3 +2,4 @@ vignettes/cache/
 vignettes/xenpanc.R
 vignettes/xenpanc.html
 vignettes/xenpanc_files/
+__pycache__/

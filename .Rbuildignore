@@ -10,3 +10,4 @@
 ^vignettes/xenpanc\.R$
 ^vignettes/spatialDataJourneys_files$
 ^upd$
+__pycache__
