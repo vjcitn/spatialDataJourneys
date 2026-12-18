@@ -168,7 +168,7 @@ class Explainer:
 
 # ---------------------------------------------------------------- viewer
 
-def main(store, txdir, center, screenshot=None):
+def main(store, txdir, center, screenshot=None, tour=None):
     t0 = time.time()
     cells = read_cells(store)
     ex = Explainer(cells, txdir)
@@ -316,6 +316,14 @@ def main(store, txdir, center, screenshot=None):
                 v.close()))
         QTimer.singleShot(10000, probe)
         QTimer.singleShot(120000, v.close)  # never hang
+    if tour:  # screencast: scripted moves, one PNG per frame (screencast/)
+        import sys
+        from types import SimpleNamespace
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "screencast"))
+        from screencast_tour import run_tour
+        run_tour(SimpleNamespace(v=v, cam=cam, st=st, refresh=refresh, ex=ex, lab=lab,
+                                 here=here, label=label, status=status, store=store,
+                                 center=center, hint=HINT), tour)
     napari.run()
 
 
@@ -326,8 +334,9 @@ if __name__ == "__main__":
     ap.add_argument("--center", nargs=2, type=float, default=(6930, 1890), metavar=("X", "Y"),
                     help="start here, in microns (default 6930 1890)")
     ap.add_argument("--screenshot", help=argparse.SUPPRESS)  # test: save views and exit
+    ap.add_argument("--tour", help=argparse.SUPPRESS)  # screencast frames into this directory
     a = ap.parse_args()
     for p in (os.path.join(a.txdir, "meta.json"), a.store):
         if not os.path.exists(p):
             ap.error(f"{p} not found")
-    main(a.store, a.txdir, a.center, a.screenshot)
+    main(a.store, a.txdir, a.center, a.screenshot, a.tour)

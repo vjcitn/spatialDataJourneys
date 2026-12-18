@@ -65,3 +65,8 @@ scipy; for the H&E, tifffile.
 `Rscript $D/txhover.R 6930 1890 30 .` writes one plotly window.
 `Rscript -e 'shiny::runApp("'$D'")'` lets you pick windows on an
 overview; each opens in a new tab. `txwindow.R` holds the code both share.
+
+## Screencast
+
+`screencast/make-screencast.md` rebuilds the 77 s video of the R data
+structures and a tour of this viewer, from real output.
