@@ -162,6 +162,14 @@ per-cell calls under a method prefix; per-transcript evidence, only for
 profile-based methods (no invented evidence for SingleR/scANVI/Tangram);
 display. It is a discussion note, not a decision: read it, and settle its
 open questions with Vince, before adding a second method.
+`viz/screencast/` rebuilds a 77 s 1080p video (R data structures, then a
+napari tour) from real output, not a screen recording: `capture.R` runs
+`cmds.txt` and saves what it printed; `section_view.py --tour DIR` (hidden
+option) hands the viewer to `screencast_tour.py` for scripted moves and
+frames; `compose.py` adds captions and encodes with imageio-ffmpeg (no
+system ffmpeg here). Recipe: `make-screencast.md`. Rebuilt 2026-12-18 from
+the committed scripts, identical output. The 28 MB MP4 is not committed;
+if it is published, use a release asset or OSN, not the package.
 
 ## Open items
 
