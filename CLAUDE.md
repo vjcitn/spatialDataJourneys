@@ -156,6 +156,12 @@ stack in `requirements.txt`; napari 0.10 specifics (no
 `scale_bar.unit`, multiscale `get_value` returns a tuple,
 `viewer.camera` deprecated) are handled in `section_view.py`.
 `napari_spatialdata.Interactive.add_element()` hangs; use plain napari.
+`towards-generic-deconv-viz.md` (same folder) separates the RCTD-specific
+parts from what would serve any labelling method, in three layers:
+per-cell calls under a method prefix; per-transcript evidence, only for
+profile-based methods (no invented evidence for SingleR/scANVI/Tangram);
+display. It is a discussion note, not a decision: read it, and settle its
+open questions with Vince, before adding a second method.
 
 ## Open items
 
