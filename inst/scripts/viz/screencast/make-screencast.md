@@ -7,6 +7,10 @@ what the commands printed, typed out; every napari frame is a screenshot
 of the viewer, driven by `screencast_tour.py`. The R captions are in
 `compose.py`, the napari ones in `screencast_tour.py`.
 
+The video built on 2026-12-18 is the asset of the GitHub release
+`screencast-2026-12-18` (not a package release):
+https://github.com/vjcitn/spatialDataJourneys/releases/download/screencast-2026-12-18/xenpanc_calls_tour.mp4
+
 Prerequisites: the steps of `../make-section-view.md` (venv, `XZARR_calls`,
 `section_tx`), and the environment variables there.
 

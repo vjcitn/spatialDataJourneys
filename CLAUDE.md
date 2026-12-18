@@ -168,8 +168,10 @@ napari tour) from real output, not a screen recording: `capture.R` runs
 option) hands the viewer to `screencast_tour.py` for scripted moves and
 frames; `compose.py` adds captions and encodes with imageio-ffmpeg (no
 system ffmpeg here). Recipe: `make-screencast.md`. Rebuilt 2026-12-18 from
-the committed scripts, identical output. The 28 MB MP4 is not committed;
-if it is published, use a release asset or OSN, not the package.
+the committed scripts, identical output. The 28 MB MP4 is not committed:
+it is the asset of GitHub release `screencast-2026-12-18` (not a package
+release; tag on the remote only). Publish later videos the same way or on
+OSN, never in the package.
 
 ## Open items
 
