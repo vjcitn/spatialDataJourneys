@@ -1,9 +1,14 @@
-## Write the xenpanc RCTD calls into a copy of the store's table with
-## spatialdataR's writeTable() (devel, from HelenaLC/spatialdataR PR #301;
-## needs Rarr >= 2.3.11). Workarounds below are for HelenaLC/spatialdataR#312.
+## Write RCTD calls into a copy of the store's table with spatialdataR's
+## writeTable() (devel, from HelenaLC/spatialdataR PR #301; needs
+## Rarr >= 2.3.11). Workarounds below are for HelenaLC/spatialdataR#312.
 ##
 ##   cp -cR "$(Rscript -e 'cat(spatialDataJourneys::xenpancStore())')" XZARR_calls
 ##   Rscript write_calls.R XZARR_calls
+##
+## or, for another section, with the rctdSplitTiled() result fitted to it:
+##
+##   cp -cR section.zarr section_calls.zarr
+##   Rscript write_calls.R section_calls.zarr result.rds
 ##
 ## The store argument must be a COPY: writeTable() deletes and rewrites
 ## tables/table and re-consolidates the root metadata. Keep the copy on the
@@ -14,7 +19,8 @@
 
 options(error = NULL)   # stop on error, whatever the profile sets
 args <- commandArgs(TRUE)
-if (length(args) != 1) stop("usage: Rscript write_calls.R <copy of XZARR>")
+if (!length(args) %in% 1:2)
+    stop("usage: Rscript write_calls.R <copy of the store> [result.rds]")
 store <- normalizePath(args[1])
 
 lib <- Sys.getenv("SDR_LIB")
@@ -26,11 +32,12 @@ suppressMessages({
 })
 if (!exists("writeTable", asNamespace("spatialdataR")))
     stop("this spatialdataR has no writeTable(): install devel, or set SDR_LIB")
-if (normalizePath(xenpancStore()) == store) stop("refusing to write into the cached store")
+if (length(args) == 1 && normalizePath(xenpancStore()) == store)
+    stop("refusing to write into the cached store")
 cat("spatialdataR", as.character(packageVersion("spatialdataR")), "from",
     dirname(find.package("spatialdataR")), "\n")
 
-res <- readRDS(xenpancResult())
+res <- readRDS(if (length(args) == 2) args[2] else xenpancResult())
 sd <- readSpatialData(store)
 tbl <- table(sd)
 cat("table:", nrow(tbl), "genes x", ncol(tbl), "cells;", ncol(res), "fitted\n")
@@ -50,7 +57,11 @@ tbl$rctd_tile <- factor(res$tile[i])
 wu <- res$rctd_weights_unconfident
 tbl$rctd_w_first <- wu[cbind(i, match(res$first_type[i], colnames(wu)))]
 tbl$rctd_w_second <- wu[cbind(i, match(res$second_type[i], colnames(wu)))]
-for (t in types) tbl[[paste0("rctd_w_", t)]] <- unname(res$weights[i, t])
+## a type name may hold spaces, "-" or "+" ("T cells CD4+"), which R's re-read
+## would mangle: keep column names to letters, digits, "_" and "."
+wname <- function(t) gsub("[^A-Za-z0-9_.]", "_", gsub("+", "pos", t, fixed = TRUE))
+for (t in types) tbl[[paste0("rctd_w_", wname(t))]] <-
+    unname(res$weights[i, t])
 added <- grep("^rctd_", names(colData(tbl)), value = TRUE)
 cat("adding", length(added), "columns:", paste(added, collapse = ", "), "\n")
 

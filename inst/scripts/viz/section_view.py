@@ -2,7 +2,7 @@
 transcripts loaded for the visible area once zoomed in.
 
     XENPANC_HE=... XENPANC_HE_ALIGNMENT=... \\
-      $XENPANC_PY section_view.py STORE TXDIR [--center X Y]
+      $XENPANC_PY section_view.py STORE TXDIR [--center X Y] [--palette P.json]
 
 (or runsec.sh, which takes these from environment variables)
 
@@ -17,6 +17,10 @@ field is narrower than MAX_FOV µm, the transcripts in view are read
 (about 0.01 s) and drawn; moving the mouse onto one, or onto a cell,
 explains it in the right-hand panel, with the same text as the Shiny app
 and napari_view.py (hover-guide.md explains it).
+
+--palette: a JSON object mapping each rctd_call value to a colour
+("#rrggbb"), in legend order. Without it the xenpanc colours (PAL) are
+used, and any call they lack gets a generated colour.
 
 XENPANC_HE / XENPANC_HE_ALIGNMENT: the 10x H&E OME-TIFF and its alignment
 CSV (as for he_patch.py). If either is unset the viewer runs without H&E.
@@ -51,12 +55,30 @@ PAL = {"B.Cells": "#E69F00", "Endothelium": "#56B4E9", "Epithelium": "#009E73",
        "Fibroblast": "#F0E442", "Myeloid": "#0072B2", "Plasma": "#D55E00",
        "T.Cells": "#CC79A7", "uncertain": "#555555", "rejected": "#999999",
        "not fitted": "#DDDDDD"}
+## for calls PAL lacks, when no --palette is given (Tol's muted scheme)
+SPARE = ["#332288", "#88CCEE", "#44AA99", "#117733", "#999933", "#DDCC77",
+         "#CC6677", "#882255", "#AA4499", "#661100", "#6699CC", "#AA4466"]
 HINT = "Zoom in (view under %d µm across) to load transcripts; move the mouse over a cell." % MAX_FOV
 
 
 def rgba(h, a=1.0):
     h = h.lstrip("#")
     return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [a])
+
+
+def palette(calls, path=None):
+    """call -> colour, in legend order; every call in the table gets one."""
+    pal = dict(json.load(open(path))) if path else dict(PAL)
+    miss = [c for c in pd.unique(calls) if c not in pal]
+    if path and miss:
+        raise SystemExit(f"{path} has no colour for {miss}")
+    for k, c in enumerate(miss):
+        pal[c] = SPARE[k % len(SPARE)]
+    if len(miss) > len(SPARE):
+        print(f"{len(miss)} calls without a colour share {len(SPARE)} generated ones; "
+              "pass --palette for distinct colours")
+    used = set(calls)  # the legend shows only calls present
+    return {k: c for k, c in pal.items() if k in used}
 
 
 def per100(p):
@@ -168,7 +190,7 @@ class Explainer:
 
 # ---------------------------------------------------------------- viewer
 
-def main(store, txdir, center, screenshot=None, tour=None):
+def main(store, txdir, center, screenshot=None, tour=None, palette_file=None):
     t0 = time.time()
     cells = read_cells(store)
     ex = Explainer(cells, txdir)
@@ -176,7 +198,9 @@ def main(store, txdir, center, screenshot=None, tour=None):
     txds = ds.dataset(os.path.join(txdir, "tx"), partitioning="hive")
     s = sd.read_zarr(store, selection=("images", "labels"))
 
-    v = napari.Viewer(title="xenpanc: RCTD calls over the H&E (calls from the table written by writeTable)")
+    pal = palette(cells.call.to_numpy(), palette_file)
+    name = os.path.basename(os.path.normpath(store))
+    v = napari.Viewer(title=f"{name}: RCTD calls (from the table written by writeTable)")
     cam = v.scene.camera if hasattr(v, "scene") else v.camera  # moved in napari 0.10
     he = he_layer(v)
     v.add_image(pyramid(s.images["morphology_focus"], squeeze_c=True), multiscale=True,
@@ -184,7 +208,7 @@ def main(store, txdir, center, screenshot=None, tour=None):
                 visible=he is None, units="um")
     colors = {None: np.zeros(4), 0: np.zeros(4)}
     for lab_id, call in zip(cells.label.to_numpy(), cells.call.to_numpy()):
-        colors[int(lab_id)] = rgba(PAL[call])
+        colors[int(lab_id)] = rgba(pal[call])
     lab = v.add_labels(pyramid(s.labels["cell_labels"]), multiscale=True, scale=(PX, PX),
                        name="cells (RCTD call)", opacity=0.4, units="um")
     lab.colormap = DirectLabelColormap(color_dict=colors)
@@ -201,7 +225,7 @@ def main(store, txdir, center, screenshot=None, tour=None):
     label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
     label.setStyleSheet("font-size: 13px; padding: 6px;")
     sw = " ".join(f'<span style="background-color:{c}">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;{k}&nbsp;&nbsp;'
-                  for k, c in PAL.items())
+                  for k, c in pal.items())
     key = QLabel(f"<small>Cell fill: {sw}</small>")
     key.setTextFormat(Qt.RichText)
     key.setWordWrap(True)
@@ -333,10 +357,11 @@ if __name__ == "__main__":
     ap.add_argument("txdir", help="directory written by section_tx.R")
     ap.add_argument("--center", nargs=2, type=float, default=(6930, 1890), metavar=("X", "Y"),
                     help="start here, in microns (default 6930 1890)")
+    ap.add_argument("--palette", help="JSON file: rctd_call value -> colour, in legend order")
     ap.add_argument("--screenshot", help=argparse.SUPPRESS)  # test: save views and exit
     ap.add_argument("--tour", help=argparse.SUPPRESS)  # screencast frames into this directory
     a = ap.parse_args()
     for p in (os.path.join(a.txdir, "meta.json"), a.store):
         if not os.path.exists(p):
             ap.error(f"{p} not found")
-    main(a.store, a.txdir, a.center, a.screenshot, a.tour)
+    main(a.store, a.txdir, a.center, a.screenshot, a.tour, a.palette)

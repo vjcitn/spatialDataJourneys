@@ -1,7 +1,11 @@
 ## Precompute, once, each transcript's role in RCTD's call over the whole
 ## section, for section_view.py.
 ##
-##     SDJ_SRC=... Rscript section_tx.R outdir
+##     SDJ_SRC=... Rscript section_tx.R outdir                     # xenpanc
+##     SDJ_SRC=... Rscript section_tx.R outdir result.rds store   # any section
+##
+## result.rds is the rctdSplitTiled() result; store, the SpatialData store
+## it was fitted to (only its points/transcripts are read).
 ##
 ## Writes, under outdir:
 ##   tx/band=<k>/part-<i>.parquet  one row per transcript (codewords dropped),
@@ -28,7 +32,8 @@ suppressMessages({
 })
 options(error = NULL)
 args <- commandArgs(TRUE)
-if (length(args) != 1) stop("usage: Rscript section_tx.R outdir")
+if (!length(args) %in% c(1, 3))
+    stop("usage: Rscript section_tx.R outdir [result.rds store]")
 out <- args[1]
 if (dir.exists(file.path(out, "tx"))) stop(out, "/tx exists; remove it first")
 dir.create(file.path(out, "tx"), recursive = TRUE, showWarnings = FALSE)
@@ -38,7 +43,7 @@ ROLES <- c("used", "dropped by DE filter", "gene not in reference",
            "cell not fitted", "no cell", "below qv 20")
 
 t0 <- Sys.time()
-res <- readRDS(xenpancResult())
+res <- readRDS(if (length(args) == 3) args[2] else xenpancResult())
 rt <- metadata(res)$rctd_tiles
 prof <- lapply(rt, function(t) as.matrix(t$cell_type_info$renorm[[1]]))
 reg <- lapply(rt, `[[`, "gene_list_reg")
@@ -60,15 +65,17 @@ top3 <- do.call(rbind, lapply(tiles, function(t) {
 write_parquet(top3, file.path(out, "top3.parquet"))
 
 cid <- colnames(res)
-ds <- open_dataset(file.path(xenpancStore(), "points/transcripts/points.parquet"))
+store <- if (length(args) == 3) args[3] else xenpancStore()
+ds <- open_dataset(file.path(store, "points/transcripts/points.parquet"))
 counts <- integer(length(ROLES)); names(counts) <- ROLES
 for (f in seq_along(ds$files)) {
     tx <- open_dataset(ds$files[f]) |>
         select(x, y, z, feature_name, cell_id, overlaps_nucleus, qv) |>
         collect()
     g <- as.character(tx$feature_name)
-    keep <- !grepl("Codeword", g)
+    keep <- !grepl("Codeword|^BLANK_", g)   # BLANK_: Xenium 1.x unused codewords
     tx <- tx[keep, ]; g <- g[keep]
+    tx$cell_id <- as.character(tx$cell_id)  # integer before Xenium 1.3
     k <- match(tx$cell_id, cid)
     tile <- res$tile[k]
     gi <- match(g, genes)
@@ -76,7 +83,7 @@ for (f in seq_along(ds$files)) {
     inreg <- !is.na(gi) & !is.na(ti)
     inreg[inreg] <- kept[cbind(gi[inreg], ti[inreg])]
     role <- ifelse(tx$qv < 20, 5L,
-            ifelse(tx$cell_id == "UNASSIGNED", 4L,
+            ifelse(tx$cell_id %in% c("UNASSIGNED", "-1"), 4L,
             ifelse(is.na(k), 3L,
             ifelse(is.na(gi), 2L,
             ifelse(!inreg, 1L, 0L)))))
