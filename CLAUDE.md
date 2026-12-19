@@ -149,7 +149,11 @@ others are a one-region napari view, plotly/Shiny views sharing
 `txwindow.R`, and `write_calls.R`, which writes the calls into a store
 copy with `writeTable()`. The hover logic lives twice:
 `.tx_explain()` in `txwindow.R` and `Explainer` in `section_view.py`.
-Change both together. Inputs come from env vars (`XENPANC_PY`,
+Change both together. `write_calls.R` and `section_tx.R` default to
+xenpanc but take a result `.rds` (and, for `section_tx.R`, a store) for
+any section, including Xenium 1.x conventions (integer `cell_id`, `-1`
+unassigned). `section_view.py --palette` takes a JSON file mapping each
+call to its colour. Inputs come from env vars (`XENPANC_PY`,
 `XENPANC_CALLS_STORE`, `XENPANC_SECTION_TX`, optional `XENPANC_HE*`,
 `SDR_LIB`, `SDJ_SRC`), never paths. The Python side needs the Zarr-v3
 stack in `requirements.txt`; napari 0.10 specifics (no
@@ -182,6 +186,20 @@ OSN, never in the package.
   consistent with the roxygen blocks; roxygenise will regenerate it.
 - No vignette build has been attempted (`vignettes/spatialDataJourneys.Rmd`,
   all chunks `eval = FALSE`).
+- **Multi-reference exploration: `inst/ADRs/multi-reference-design.md`
+  (Proposed, under review with Vince).** Several references fitted to one
+  section, read as a series of regression models, nested (Wu
+  `celltype_major` within `celltype_minor`) or not (10x Flex vs Wu). It
+  proposes several fits in one section object, as prefixed `colData`
+  columns plus a fit schema table, together with comparison functions
+  and a common-scale fit measure. It ends with 8 open questions.
+  - The example is the HER2+ Xenium Rep1 section with three RCTD fits
+    (Flex, Wu major, Wu minor).
+  - RCTD's `rctd_min_score` is not comparable across references, since
+    the gene sets, profiles and sigma differ.
+  - Settle the open questions before writing any of the proposed
+    functions: do not implement from the ADR as it stands.
+  - New ADRs go in `inst/ADRs/`.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.
