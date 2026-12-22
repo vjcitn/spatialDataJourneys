@@ -11,8 +11,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Reproducible Journeys Through Spatial Transcriptomics Cell Typing">
-<meta name="description" content="Tools for a recurring sequence of moves in single-cell resolution spatial transcriptomics: coercing a SpatialData store into a SpatialExperiment in the correct coordinate space, assembling a minimal cell type reference bound to its provenance, running reference-based deconvolution and purification over memory-bounded resumable tiles, and auditing the result at both the molecule and cell level. Every operation appends to a single provenance log, the journey, carried in object metadata, so that a result records how it was produced. No new classes are introduced; SummarizedExperiment and SpatialExperiment carry everything.">
-<meta property="og:description" content="Tools for a recurring sequence of moves in single-cell resolution spatial transcriptomics: coercing a SpatialData store into a SpatialExperiment in the correct coordinate space, assembling a minimal cell type reference bound to its provenance, running reference-based deconvolution and purification over memory-bounded resumable tiles, and auditing the result at both the molecule and cell level. Every operation appends to a single provenance log, the journey, carried in object metadata, so that a result records how it was produced. No new classes are introduced; SummarizedExperiment and SpatialExperiment carry everything.">
+<meta name="description" content="Tools for a recurring sequence of moves in single-cell resolution spatial transcriptomics: working directly on the table of a SpatialData store in its intrinsic coordinate space, assembling a minimal cell type reference bound to its provenance, running reference-based deconvolution and purification over memory-bounded resumable tiles, and auditing the result at both the molecule and cell level. Every operation appends to a single provenance log, the journey, carried in object metadata, so that a result records how it was produced. No new classes are introduced; a result keeps the class of the table it was computed from.">
+<meta property="og:description" content="Tools for a recurring sequence of moves in single-cell resolution spatial transcriptomics: working directly on the table of a SpatialData store in its intrinsic coordinate space, assembling a minimal cell type reference bound to its provenance, running reference-based deconvolution and purification over memory-bounded resumable tiles, and auditing the result at both the molecule and cell level. Every operation appends to a single provenance log, the journey, carried in object metadata, so that a result records how it was produced. No new classes are introduced; a result keeps the class of the table it was computed from.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="index.html">spatialDataJourneys</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,7 +36,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/xenpanc.html">A Xenium XOA 3.0 example, pancreatic cancer (PDAC)</a></li>
+<li><a class="dropdown-item" href="articles/xenpanc.html">A Xenium XOA 2.0 example, pancreatic cancer (PDAC)</a></li>
   </ul>
 </li>
       </ul>
@@ -56,6 +56,11 @@
 <div class="page-header"><h1 id="spatialdatajourneys">spatialDataJourneys<a class="anchor" aria-label="anchor" href="#spatialdatajourneys"></a>
 </h1></div>
 <p>Case studies on working with spatial omics data with Bioconductor</p>
+<div class="section level2">
+<h2 id="screencast">Screencast<a class="anchor" aria-label="anchor" href="#screencast"></a>
+</h2>
+<p><a href="https://github.com/vjcitn/spatialDataJourneys/releases/download/screencast-2026-12-18/xenpanc_calls_tour.mp4">A 77-second video</a> (1080p MP4, 28 MB) of RCTD cell type calls on a Xenium pancreatic adenocarcinoma section. It walks through the R data structures: the SpatialData store, its table, the RCTD result and the calls written back to the store. Then a napari viewer shows the calls over the H&amp;E at several scales, with each transcript’s contribution to its cell’s call explained on hover. The scripts and recipe are in <a href="inst/scripts/viz/screencast/make-screencast.html"><code>inst/scripts/viz/screencast</code></a>.</p>
+</div>
 </div>
   </main><aside class="col-md-3"><div class="links">
 <h2 data-toc-skip>Links</h2>

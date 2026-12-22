@@ -4,10 +4,10 @@
 
 - [`ambientGradedEnrichment()`](https://github.com/vjcitn/spatialDataJourneys/reference/ambientGradedEnrichment.md)
   : Is an apparent enrichment explained by poor gene localisation?
-- [`asSpatialExperiment()`](https://github.com/vjcitn/spatialDataJourneys/reference/asSpatialExperiment.md)
-  : Read a SpatialData store as a SpatialExperiment
 - [`auditPanelCoverage()`](https://github.com/vjcitn/spatialDataJourneys/reference/auditPanelCoverage.md)
   : What the panel can and cannot distinguish in a reference
+- [`cachedZarrStore()`](https://github.com/vjcitn/spatialDataJourneys/reference/cachedZarrStore.md)
+  : Retrieve, cache and unzip a zipped SpatialData Zarr store
 - [`cellTypeQC()`](https://github.com/vjcitn/spatialDataJourneys/reference/cellTypeQC.md)
   : Composition and marker concordance of a fitted section
 - [`cellTypeReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/cellTypeReference.md)
@@ -26,6 +26,8 @@
   : Deconvolve and purify a section over resumable tiles
 - [`referenceMeans()`](https://github.com/vjcitn/spatialDataJourneys/reference/referenceMeans.md)
   : Per-type mean expression profiles, in a named orientation
+- [`referencePCA()`](https://github.com/vjcitn/spatialDataJourneys/reference/referencePCA.md)
+  : Principal components of a reference, on all genes or on a panel
 - [`seuratToReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/seuratToReference.md)
   : Recover a reference from a Seurat object
 - [`splitParams()`](https://github.com/vjcitn/spatialDataJourneys/reference/splitParams.md)
@@ -40,3 +42,9 @@
   : Tile a section into fixed-size squares
 - [`validateReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/validateReference.md)
   : Check a reference against a panel before committing to a long fit
+- [`xenpancReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancReference.md)
+  : The single-cell reference used in the xenpanc vignette
+- [`xenpancResult()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancResult.md)
+  : The fitted result of the xenpanc vignette
+- [`xenpancStore()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancStore.md)
+  : The PDAC Xenium store used in the xenpanc vignette

@@ -2,12 +2,15 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.1, pre-first-build.
+Started 2026-12-10. Version 0.0.6.
 
 ## Design constraints, already decided — do not relitigate
 
 - **Zero new S4 classes.** A reference is a plain
-  `SummarizedExperiment`; a result is a plain `SpatialExperiment`;
+  `SummarizedExperiment`; a result is the input section with columns
+  added, in whatever class
+  [`table()`](https://rdrr.io/r/base/table.html) of the SpatialData
+  object returned (with spatialdataR 1.0.0, a `SingleCellExperiment`);
   parameter objects are S3 lists. Validity lives in entry-point
   assertions (`R/assert.R`), not in `setValidity`. If a class seems
   necessary, say why rather than adding one.
@@ -16,7 +19,7 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   changes an object calls `.step()` exactly once, where its decisions
   are known. Nothing else records provenance.
 - **Deconvolution weights live in a `colData` matrix column**, not a
-  slot, so subsetting is inherited from `SpatialExperiment` and no `[`
+  slot, so subsetting is inherited from the container class and no `[`
   method is needed. Keep it that way.
 - RCTD and SPLIT are in `Suggests`, not `Imports`: SPLIT is GitHub-only.
   Runtime availability is checked by `.needPkg()` /
@@ -59,13 +62,28 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   pixel size, so `"global"` is image pixels. Do not call
   [`transform()`](https://rdrr.io/r/base/transform.html). `CTunit()`
   returns the NGFF placeholder `"unit"` and is no guide.
-- **A Zarr table’s assay often arrives unnamed**, so
-  `assay(x, "counts")` fails until it is named. Handled in
-  [`asSpatialExperiment()`](https://github.com/vjcitn/spatialDataJourneys/reference/asSpatialExperiment.md).
-- **spatialdataR 1.0.0 has no write path.** `setTable()` adds a table to
-  an in-memory `SpatialData`; persisting to Zarr would need
-  Rarr/ZarrArray plus anndataR by hand. Treat that as a separate
-  project. Vince is a co-author of spatialdataR.
+- **The section is `table(sd)` itself, never coerced.** With
+  spatialdataR 1.0.0 it is a `SingleCellExperiment`, not a
+  SpatialExperiment: counts in assay `"X"` (named, not unnamed),
+  coordinates in `reducedDim "spatial"`, 11 colData columns, no control
+  features among its 380 rows. `.countsName()` / `.coordsOf()` in
+  `R/assert.R` resolve these; results keep the input’s class
+  (`x[g, cells]` plus columns). `asSpatialExperiment()` was removed on
+  2026-12-11 by decision — do not reintroduce a coercion step.
+- **spatialdataR 1.0.0 has no write path; devel does.**
+  `writeTable(x, i)` (PR \#301, merged 2026-12-14, needs Rarr \>=
+  2.3.11) rewrites an EXISTING version-0.2 table in place via anndataR.
+  Demonstrated 2026-12-17 with `inst/scripts/viz/write_calls.R` on a
+  `cp -cR` clone of XZARR (never write into the cached store): 14 RCTD
+  columns round-trip in R and Python spatialdata 0.9. Until
+  HelenaLC/spatialdataR#312 is fixed: pass `i = 1` (default `NULL`
+  fails); realize reducedDims first (`as.matrix`), or `obsm/spatial` is
+  silently dropped and the store becomes unreadable; Python loses
+  `uns["spatialdata_attrs"]`; and it deletes the old table before
+  [`file.rename()`](https://rdrr.io/r/base/files.html) from
+  [`tempdir()`](https://rdrr.io/r/base/tempfile.html), so keep stores on
+  the same volume. Python needs zarr \>= 3 (a venv), not the system
+  spatialdata 0.3. Vince is a co-author of spatialdataR.
 - **An SCTransform’d Seurat object’s `data` layer may BE the counts** —
   `NormalizeData` was never run on the RNA assay. Inverting a
   normalisation that never happened gives values around e^42 and passes
@@ -76,6 +94,15 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   (plate-based constituents carry estimated counts). Hence
   `require_int = FALSE`. Do not add an integrality assertion stricter
   than RCTD’s own.
+- **Two caches, two purposes.**
+  [`tileCache()`](https://github.com/vjcitn/spatialDataJourneys/reference/tileCache.md)
+  is for resuming work: since 0.0.4 the RCTD fit lives in
+  `<dir>/rctd_<digest>` keyed on its inputs, and SPLIT in
+  `split_<digest>.rds`. Sharing a result means publishing the returned
+  object
+  ([`xenpancResult()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancResult.md),
+  `inst/scripts/make-result.md`), never the cache directory, whose
+  layout is internal.
 - **`max_cores = 2`**: memory scales with cells per fork, not fork
   count. Eight workers on ~10,000-cell tiles reached 25 GB resident on a
   32 GB machine and thrashed; two peaked at 2 GB, 2.6 min/tile, ~75 min
@@ -88,8 +115,24 @@ Started 2026-12-10. Version 0.0.1, pre-first-build.
   `ref_n_cells_min` — exposed as `hard_floor` in
   [`validateReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/validateReference.md),
   which is an empirical observation and may be version-dependent.
-- **RCTD reports `sigma` on stdout or stderr depending on build, never
-  in the returned object.** `.runWithSigma()` captures both streams.
+- **RCTD’s sigma is in the returned object** at
+  `metadata(rr)$internal_vars$sigma`; `.runWithSigma()` reads it there
+  and cross-checks the console log, which builds print to stdout or
+  stderr.
+- **RCTD is nondeterministic**: `chooseSigmaC` draws `N_fit = 1000`
+  cells with an unseeded
+  [`sample()`](https://rdrr.io/r/base/sample.html). Never call
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) inside package
+  functions – the user seeds before the call; document every stochastic
+  step explicitly in roxygen and vignettes. Unseeded reruns: same sigma
+  in 9/24 tiles (0 cells changed), 0.01-0.06 apart in 15 (389 cells
+  changed). Restoring a saved `.Random.seed` is fine and wanted:
+  wherever recoverable state is cached, save `.Random.seed` with it and
+  restore it on resume, so an interrupted run reproduces an
+  uninterrupted one.
+- **Lock screen sleeps this Mac** (`pmset sleep 1` on AC, display off on
+  lock). Run long fits under `caffeinate -i`; `runRctd` timings include
+  sleep otherwise.
 
 ## State of the code
 
@@ -111,11 +154,54 @@ Then the end-to-end check is reproducing the prior manual run: `XZARR`
 store, `FullAtlas_3k_Geosketch.rds` reference, `CellType1` labels,
 `Endocrine` dropped, `ref_UMI_min = 25`, `ref_n_cells_min = 10`, 6x4
 tiles. Expected: 217,244 of 235,099 cells fitted, 25,043 rejected,
-177,915 singlet; Epithelium 89,322 / Fibroblast 55,581 / Myeloid 29,023
-/ T.Cells 14,899 / Plasma 10,600 / B.Cells 10,210 / Endothelium 7,609.
-SPLIT retains 79.8% of counts, preserves 368 of 375 genes exactly in
-their own type and destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5,
-CEACAM8).
+177,915 singlet; `first_type` over all fitted cells (not singlets):
+Epithelium 89,322 / Fibroblast 55,581 / Myeloid 29,023 / T.Cells 14,899
+/ Plasma 10,600 / B.Cells 10,210 / Endothelium 7,609. SPLIT retains
+79.8% of counts, preserves 368 of 375 genes exactly in their own type
+and destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8). Those
+SPLIT figures purified every fitted cell; with the default
+`splitParams(cell_classes = c("singlet", "doublet_certain"))` 186,093
+cells are purified and 85.4% of counts retained overall (84.3% on the
+purified cells, 84.2% for the old run on the same cells). Reproduced
+2026-12-12 with 0.0.3 (unseeded): within RCTD’s sampling noise.
+
+**`inst/scripts/viz/`** holds standalone scripts, not package code, that
+show how each transcript entered RCTD’s call on the xenpanc section
+(recipe: `make-section-view.md`). The main one is `runsec.sh`
+(`section_tx.R` precompute + `section_view.py`): a whole-section napari
+view of the calls over the H&E, loading transcripts once zoomed in. The
+others are a one-region napari view, plotly/Shiny views sharing
+`txwindow.R`, and `write_calls.R`, which writes the calls into a store
+copy with `writeTable()`. The hover logic lives twice: `.tx_explain()`
+in `txwindow.R` and `Explainer` in `section_view.py`. Change both
+together. `write_calls.R` and `section_tx.R` default to xenpanc but take
+a result `.rds` (and, for `section_tx.R`, a store) for any section,
+including Xenium 1.x conventions (integer `cell_id`, `-1` unassigned).
+`section_view.py --palette` takes a JSON file mapping each call to its
+colour. Inputs come from env vars (`XENPANC_PY`, `XENPANC_CALLS_STORE`,
+`XENPANC_SECTION_TX`, optional `XENPANC_HE*`, `SDR_LIB`, `SDJ_SRC`),
+never paths. The Python side needs the Zarr-v3 stack in
+`requirements.txt`; napari 0.10 specifics (no `scale_bar.unit`,
+multiscale `get_value` returns a tuple, `viewer.camera` deprecated) are
+handled in `section_view.py`.
+`napari_spatialdata.Interactive.add_element()` hangs; use plain napari.
+`towards-generic-deconv-viz.md` (same folder) separates the
+RCTD-specific parts from what would serve any labelling method, in three
+layers: per-cell calls under a method prefix; per-transcript evidence,
+only for profile-based methods (no invented evidence for
+SingleR/scANVI/Tangram); display. It is a discussion note, not a
+decision: read it, and settle its open questions with Vince, before
+adding a second method. `viz/screencast/` rebuilds a 77 s 1080p video (R
+data structures, then a napari tour) from real output, not a screen
+recording: `capture.R` runs `cmds.txt` and saves what it printed;
+`section_view.py --tour DIR` (hidden option) hands the viewer to
+`screencast_tour.py` for scripted moves and frames; `compose.py` adds
+captions and encodes with imageio-ffmpeg (no system ffmpeg here).
+Recipe: `make-screencast.md`. Rebuilt 2026-12-18 from the committed
+scripts, identical output. The 28 MB MP4 is not committed: it is the
+asset of GitHub release `screencast-2026-12-18` (not a package release;
+tag on the remote only). Publish later videos the same way or on OSN,
+never in the package.
 
 ## Open items
 
@@ -126,7 +212,20 @@ CEACAM8).
   consistent with the roxygen blocks; roxygenise will regenerate it.
 - No vignette build has been attempted
   (`vignettes/spatialDataJourneys.Rmd`, all chunks `eval = FALSE`).
-- `git init` has not been run.
+- **Multi-reference exploration: `inst/ADRs/multi-reference-design.md`
+  (Proposed, under review with Vince).** Several references fitted to
+  one section, read as a series of regression models, nested (Wu
+  `celltype_major` within `celltype_minor`) or not (10x Flex vs Wu). It
+  proposes several fits in one section object, as prefixed `colData`
+  columns plus a fit schema table, together with comparison functions
+  and a common-scale fit measure. It ends with 8 open questions.
+  - The example is the HER2+ Xenium Rep1 section with three RCTD fits
+    (Flex, Wu major, Wu minor).
+  - RCTD’s `rctd_min_score` is not comparable across references, since
+    the gene sets, profiles and sigma differ.
+  - Settle the open questions before writing any of the proposed
+    functions: do not implement from the ADR as it stands.
+  - New ADRs go in `inst/ADRs/`.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that
 motivated the QC functions, including the CEACAM8 cross-reactivity

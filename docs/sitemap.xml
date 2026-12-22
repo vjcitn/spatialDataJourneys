@@ -9,8 +9,8 @@
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/authors.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/index.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/ambientGradedEnrichment.html</loc></url>
-<url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/asSpatialExperiment.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/auditPanelCoverage.html</loc></url>
+<url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/cachedZarrStore.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/cellTypeQC.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/cellTypeReference.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/index.html</loc></url>
@@ -21,6 +21,7 @@
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/rctdParams.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/rctdSplitTiled.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/referenceMeans.html</loc></url>
+<url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/referencePCA.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/seuratToReference.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/splitParams.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/tileCache.html</loc></url>
@@ -28,5 +29,8 @@
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/tilePartition.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/tileSize.html</loc></url>
 <url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/validateReference.html</loc></url>
+<url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/xenpancReference.html</loc></url>
+<url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/xenpancResult.html</loc></url>
+<url><loc>https://github.com/vjcitn/spatialDataJourneys/reference/xenpancStore.html</loc></url>
 </urlset>
 

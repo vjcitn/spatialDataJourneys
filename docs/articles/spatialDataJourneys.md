@@ -12,8 +12,7 @@ Bioconductor spatialdataR package.
 
 An example journey has steps
 
-1.  read the store into a `SpatialExperiment`, in the right coordinate
-    space
+1.  read the store and take its table, in its intrinsic coordinate space
 2.  assemble a reference, bind relevant metadata
 3.  check the reference against the panel *before* fitting
 4.  deconvolve over tiles allowing for restarts and assess quality of
@@ -23,5 +22,7 @@ An example journey has steps
 
 Every step appends to one provenance log, the `journey`, carried in
 `metadata()`. There are no new classes: a reference is a
-`SummarizedExperiment`, a result is a `SpatialExperiment`, and the
-conventions each function needs are asserted at its entry.
+`SummarizedExperiment`, a result is the store’s table – whatever class
+[`table()`](https://rdrr.io/r/base/table.html) returns – with columns
+added, and the conventions each function needs are asserted at its
+entry.

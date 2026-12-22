@@ -64,3 +64,7 @@ The `counts` layer is preferred when populated, whether or not its
 values are integers. Otherwise the `data` layer is classified by its
 maximum: above `log_max` it is on a count scale and is used as-is;
 below, it is log-normalised and is inverted using `nCount_RNA`.
+
+Only SeuratObject is needed, not Seurat, even when the object holds an
+`SCTAssay` (a class defined in Seurat): the layers are read from the
+named assay alone.

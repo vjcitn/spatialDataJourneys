@@ -15,7 +15,7 @@ ambientGradedEnrichment(
   cells,
   localization,
   reference_cells = NULL,
-  assay = "counts",
+  assay = NULL,
   min_n = 5000,
   method = c("spearman", "pearson")
 )
@@ -49,7 +49,8 @@ ambientGradedEnrichment(
 
 - assay:
 
-  assay to use.
+  assay to use; by default `"counts"`, or `"X"` as in a table read from
+  a SpatialData store.
 
 - min_n:
 

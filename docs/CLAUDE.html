@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">spatialDataJourneys</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -19,7 +19,7 @@
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/xenpanc.html">A Xenium XOA 3.0 example, pancreatic cancer (PDAC)</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/xenpanc.html">A Xenium XOA 2.0 example, pancreatic cancer (PDAC)</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json"></form></li>
@@ -38,15 +38,15 @@
 
 <div id="spatialdatajourneys--working-context" class="section level1">
 
-<p>R/Bioconductor package for reference-based cell typing of single-cell resolution spatial transcriptomics. Author: Vince Carey (vjcitn). Started 2026-12-10. Version 0.0.1, pre-first-build.</p>
+<p>R/Bioconductor package for reference-based cell typing of single-cell resolution spatial transcriptomics. Author: Vince Carey (vjcitn). Started 2026-12-10. Version 0.0.6.</p>
 <div class="section level2">
 <h2 id="design-constraints-already-decided--do-not-relitigate">Design constraints, already decided — do not relitigate<a class="anchor" aria-label="anchor" href="#design-constraints-already-decided--do-not-relitigate"></a></h2>
 <ul><li>
-<strong>Zero new S4 classes.</strong> A reference is a plain <code>SummarizedExperiment</code>; a result is a plain <code>SpatialExperiment</code>; parameter objects are S3 lists. Validity lives in entry-point assertions (<code>R/assert.R</code>), not in <code>setValidity</code>. If a class seems necessary, say why rather than adding one.</li>
+<strong>Zero new S4 classes.</strong> A reference is a plain <code>SummarizedExperiment</code>; a result is the input section with columns added, in whatever class <code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> of the SpatialData object returned (with spatialdataR 1.0.0, a <code>SingleCellExperiment</code>); parameter objects are S3 lists. Validity lives in entry-point assertions (<code>R/assert.R</code>), not in <code>setValidity</code>. If a class seems necessary, say why rather than adding one.</li>
 <li>
 <strong>One provenance mechanism.</strong> <code>metadata(x)$journey</code>, a DataFrame appended by <code>.step()</code> in <code>R/journey.R</code>. Every exported function that changes an object calls <code>.step()</code> exactly once, where its decisions are known. Nothing else records provenance.</li>
 <li>
-<strong>Deconvolution weights live in a <code>colData</code> matrix column</strong>, not a slot, so subsetting is inherited from <code>SpatialExperiment</code> and no <code>[</code> method is needed. Keep it that way.</li>
+<strong>Deconvolution weights live in a <code>colData</code> matrix column</strong>, not a slot, so subsetting is inherited from the container class and no <code>[</code> method is needed. Keep it that way.</li>
 <li>RCTD and SPLIT are in <code>Suggests</code>, not <code>Imports</code>: SPLIT is GitHub-only. Runtime availability is checked by <code>.needPkg()</code> / <code>.needSpacexrFork()</code>.</li>
 </ul></div>
 <div class="section level2">
@@ -66,25 +66,32 @@
 <li>
 <strong>Xenium intrinsic coordinates are already microns.</strong> The single scale transform to <code>"global"</code> is 4.706 = 1/0.2125, the reciprocal of the pixel size, so <code>"global"</code> is image pixels. Do not call <code><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform()</a></code>. <code>CTunit()</code> returns the NGFF placeholder <code>"unit"</code> and is no guide.</li>
 <li>
-<strong>A Zarr table’s assay often arrives unnamed</strong>, so <code>assay(x, "counts")</code> fails until it is named. Handled in <code><a href="reference/asSpatialExperiment.html">asSpatialExperiment()</a></code>.</li>
+<strong>The section is <code>table(sd)</code> itself, never coerced.</strong> With spatialdataR 1.0.0 it is a <code>SingleCellExperiment</code>, not a SpatialExperiment: counts in assay <code>"X"</code> (named, not unnamed), coordinates in <code>reducedDim "spatial"</code>, 11 colData columns, no control features among its 380 rows. <code>.countsName()</code> / <code>.coordsOf()</code> in <code>R/assert.R</code> resolve these; results keep the input’s class (<code>x[g, cells]</code> plus columns). <code>asSpatialExperiment()</code> was removed on 2026-12-11 by decision — do not reintroduce a coercion step.</li>
 <li>
-<strong>spatialdataR 1.0.0 has no write path.</strong> <code>setTable()</code> adds a table to an in-memory <code>SpatialData</code>; persisting to Zarr would need Rarr/ZarrArray plus anndataR by hand. Treat that as a separate project. Vince is a co-author of spatialdataR.</li>
+<strong>spatialdataR 1.0.0 has no write path; devel does.</strong> <code>writeTable(x, i)</code> (PR #301, merged 2026-12-14, needs Rarr &gt;= 2.3.11) rewrites an EXISTING version-0.2 table in place via anndataR. Demonstrated 2026-12-17 with <code>inst/scripts/viz/write_calls.R</code> on a <code>cp -cR</code> clone of XZARR (never write into the cached store): 14 RCTD columns round-trip in R and Python spatialdata 0.9. Until HelenaLC/spatialdataR#312 is fixed: pass <code>i = 1</code> (default <code>NULL</code> fails); realize reducedDims first (<code>as.matrix</code>), or <code>obsm/spatial</code> is silently dropped and the store becomes unreadable; Python loses <code>uns["spatialdata_attrs"]</code>; and it deletes the old table before <code><a href="https://rdrr.io/r/base/files.html" class="external-link">file.rename()</a></code> from <code><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir()</a></code>, so keep stores on the same volume. Python needs zarr &gt;= 3 (a venv), not the system spatialdata 0.3. Vince is a co-author of spatialdataR.</li>
 <li>
 <strong>An SCTransform’d Seurat object’s <code>data</code> layer may BE the counts</strong> — <code>NormalizeData</code> was never run on the RNA assay. Inverting a normalisation that never happened gives values around e^42 and passes every downstream check. <code><a href="reference/seuratToReference.html">seuratToReference()</a></code> detects rather than assumes.</li>
 <li>
 <strong>A multi-platform reference is legitimately non-integer</strong> (plate-based constituents carry estimated counts). Hence <code>require_int = FALSE</code>. Do not add an integrality assertion stricter than RCTD’s own.</li>
 <li>
+<strong>Two caches, two purposes.</strong> <code><a href="reference/tileCache.html">tileCache()</a></code> is for resuming work: since 0.0.4 the RCTD fit lives in <code>&lt;dir&gt;/rctd_&lt;digest&gt;</code> keyed on its inputs, and SPLIT in <code>split_&lt;digest&gt;.rds</code>. Sharing a result means publishing the returned object (<code><a href="reference/xenpancResult.html">xenpancResult()</a></code>, <code>inst/scripts/make-result.md</code>), never the cache directory, whose layout is internal.</li>
+<li>
 <strong><code>max_cores = 2</code></strong>: memory scales with cells per fork, not fork count. Eight workers on ~10,000-cell tiles reached 25 GB resident on a 32 GB machine and thrashed; two peaked at 2 GB, 2.6 min/tile, ~75 min total for 24 tiles over 235,099 cells.</li>
 <li>
 <strong><code>ref_UMI_min</code> has no safe default.</strong> A reference restricted to a targeted panel has per-cell totals 10–20x smaller than its whole-transcriptome totals (median 80 vs 1518 in the case at hand), so a threshold tuned for the latter destroys it. <code>createRctd</code> also enforces an undocumented floor of ~12 cells per type independent of <code>ref_n_cells_min</code> — exposed as <code>hard_floor</code> in <code><a href="reference/validateReference.html">validateReference()</a></code>, which is an empirical observation and may be version-dependent.</li>
 <li>
-<strong>RCTD reports <code>sigma</code> on stdout or stderr depending on build, never in the returned object.</strong> <code>.runWithSigma()</code> captures both streams.</li>
+<strong>RCTD’s sigma is in the returned object</strong> at <code>metadata(rr)$internal_vars$sigma</code>; <code>.runWithSigma()</code> reads it there and cross-checks the console log, which builds print to stdout or stderr.</li>
+<li>
+<strong>RCTD is nondeterministic</strong>: <code>chooseSigmaC</code> draws <code>N_fit = 1000</code> cells with an unseeded <code><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample()</a></code>. Never call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> inside package functions – the user seeds before the call; document every stochastic step explicitly in roxygen and vignettes. Unseeded reruns: same sigma in 9/24 tiles (0 cells changed), 0.01-0.06 apart in 15 (389 cells changed). Restoring a saved <code>.Random.seed</code> is fine and wanted: wherever recoverable state is cached, save <code>.Random.seed</code> with it and restore it on resume, so an interrupted run reproduces an uninterrupted one.</li>
+<li>
+<strong>Lock screen sleeps this Mac</strong> (<code>pmset sleep 1</code> on AC, display off on lock). Run long fits under <code>caffeinate -i</code>; <code>runRctd</code> timings include sleep otherwise.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="state-of-the-code">State of the code<a class="anchor" aria-label="anchor" href="#state-of-the-code"></a></h2>
 <p>All files parse and all definitions load. 39 assertions pass in <code>test-tiles.R</code> and <code>test-params.R</code>.</p>
 <p><strong>Not executed anywhere yet:</strong> everything that needs <code>SummarizedExperiment</code> or <code>SpatialExperiment</code> — <code>cellTypeReference</code>, <code>seuratToReference</code>, <code>referenceMeans</code>, <code>validateReference</code>, <code>auditPanelCoverage</code>, <code>rctdSplitTiled</code>, <code>panelQC</code>, <code>ambientGradedEnrichment</code>, <code>purificationAudit</code>, <code>cellTypeQC</code>. They were written and reviewed but the sandbox they were written in could not reach Bioconductor. <strong>First task on a real machine: <code>R CMD build</code>, <code>R CMD check</code>, and run <code>tests/testthat/test-reference.R</code></strong> (6 tests, written against the SE-dependent paths). Expect bugs; nothing here has met a real object.</p>
-<p>Then the end-to-end check is reproducing the prior manual run: <code>XZARR</code> store, <code>FullAtlas_3k_Geosketch.rds</code> reference, <code>CellType1</code> labels, <code>Endocrine</code> dropped, <code>ref_UMI_min = 25</code>, <code>ref_n_cells_min = 10</code>, 6x4 tiles. Expected: 217,244 of 235,099 cells fitted, 25,043 rejected, 177,915 singlet; Epithelium 89,322 / Fibroblast 55,581 / Myeloid 29,023 / T.Cells 14,899 / Plasma 10,600 / B.Cells 10,210 / Endothelium 7,609. SPLIT retains 79.8% of counts, preserves 368 of 375 genes exactly in their own type and destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8).</p>
+<p>Then the end-to-end check is reproducing the prior manual run: <code>XZARR</code> store, <code>FullAtlas_3k_Geosketch.rds</code> reference, <code>CellType1</code> labels, <code>Endocrine</code> dropped, <code>ref_UMI_min = 25</code>, <code>ref_n_cells_min = 10</code>, 6x4 tiles. Expected: 217,244 of 235,099 cells fitted, 25,043 rejected, 177,915 singlet; <code>first_type</code> over all fitted cells (not singlets): Epithelium 89,322 / Fibroblast 55,581 / Myeloid 29,023 / T.Cells 14,899 / Plasma 10,600 / B.Cells 10,210 / Endothelium 7,609. SPLIT retains 79.8% of counts, preserves 368 of 375 genes exactly in their own type and destroys 7 (CCR4, IFNL1, ARG1, IL12B, IL4, IL5, CEACAM8). Those SPLIT figures purified every fitted cell; with the default <code>splitParams(cell_classes = c("singlet", "doublet_certain"))</code> 186,093 cells are purified and 85.4% of counts retained overall (84.3% on the purified cells, 84.2% for the old run on the same cells). Reproduced 2026-12-12 with 0.0.3 (unseeded): within RCTD’s sampling noise.</p>
+<p><strong><code>inst/scripts/viz/</code></strong> holds standalone scripts, not package code, that show how each transcript entered RCTD’s call on the xenpanc section (recipe: <code>make-section-view.md</code>). The main one is <code>runsec.sh</code> (<code>section_tx.R</code> precompute + <code>section_view.py</code>): a whole-section napari view of the calls over the H&amp;E, loading transcripts once zoomed in. The others are a one-region napari view, plotly/Shiny views sharing <code>txwindow.R</code>, and <code>write_calls.R</code>, which writes the calls into a store copy with <code>writeTable()</code>. The hover logic lives twice: <code>.tx_explain()</code> in <code>txwindow.R</code> and <code>Explainer</code> in <code>section_view.py</code>. Change both together. <code>write_calls.R</code> and <code>section_tx.R</code> default to xenpanc but take a result <code>.rds</code> (and, for <code>section_tx.R</code>, a store) for any section, including Xenium 1.x conventions (integer <code>cell_id</code>, <code>-1</code> unassigned). <code>section_view.py --palette</code> takes a JSON file mapping each call to its colour. Inputs come from env vars (<code>XENPANC_PY</code>, <code>XENPANC_CALLS_STORE</code>, <code>XENPANC_SECTION_TX</code>, optional <code>XENPANC_HE*</code>, <code>SDR_LIB</code>, <code>SDJ_SRC</code>), never paths. The Python side needs the Zarr-v3 stack in <code>requirements.txt</code>; napari 0.10 specifics (no <code>scale_bar.unit</code>, multiscale <code>get_value</code> returns a tuple, <code>viewer.camera</code> deprecated) are handled in <code>section_view.py</code>. <code>napari_spatialdata.Interactive.add_element()</code> hangs; use plain napari. <code>towards-generic-deconv-viz.md</code> (same folder) separates the RCTD-specific parts from what would serve any labelling method, in three layers: per-cell calls under a method prefix; per-transcript evidence, only for profile-based methods (no invented evidence for SingleR/scANVI/Tangram); display. It is a discussion note, not a decision: read it, and settle its open questions with Vince, before adding a second method. <code>viz/screencast/</code> rebuilds a 77 s 1080p video (R data structures, then a napari tour) from real output, not a screen recording: <code>capture.R</code> runs <code>cmds.txt</code> and saves what it printed; <code>section_view.py --tour DIR</code> (hidden option) hands the viewer to <code>screencast_tour.py</code> for scripted moves and frames; <code>compose.py</code> adds captions and encodes with imageio-ffmpeg (no system ffmpeg here). Recipe: <code>make-screencast.md</code>. Rebuilt 2026-12-18 from the committed scripts, identical output. The 28 MB MP4 is not committed: it is the asset of GitHub release <code>screencast-2026-12-18</code> (not a package release; tag on the remote only). Publish later videos the same way or on OSN, never in the package.</p>
 </div>
 <div class="section level2">
 <h2 id="open-items">Open items<a class="anchor" aria-label="anchor" href="#open-items"></a></h2>
@@ -92,7 +99,12 @@
 <li>No <code>man/</code> yet — run roxygen2. NAMESPACE is currently hand-written and consistent with the roxygen blocks; roxygenise will regenerate it.</li>
 <li>No vignette build has been attempted (<code>vignettes/spatialDataJourneys.Rmd</code>, all chunks <code>eval = FALSE</code>).</li>
 <li>
-<code>git init</code> has not been run.</li>
+<strong>Multi-reference exploration: <code>inst/ADRs/multi-reference-design.md</code> (Proposed, under review with Vince).</strong> Several references fitted to one section, read as a series of regression models, nested (Wu <code>celltype_major</code> within <code>celltype_minor</code>) or not (10x Flex vs Wu). It proposes several fits in one section object, as prefixed <code>colData</code> columns plus a fit schema table, together with comparison functions and a common-scale fit measure. It ends with 8 open questions.
+<ul><li>The example is the HER2+ Xenium Rep1 section with three RCTD fits (Flex, Wu major, Wu minor).</li>
+<li>RCTD’s <code>rctd_min_score</code> is not comparable across references, since the gene sets, profiles and sigma differ.</li>
+<li>Settle the open questions before writing any of the proposed functions: do not implement from the ADR as it stands.</li>
+<li>New ADRs go in <code>inst/ADRs/</code>.</li>
+</ul></li>
 </ul><p>See <code>NOTES-pdac-section.md</code> for the sample-specific findings that motivated the QC functions, including the CEACAM8 cross-reactivity characterization.</p>
 </div>
 </div>

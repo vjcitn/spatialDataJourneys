@@ -66,3 +66,8 @@ reached 25 GB resident and began thrashing, while two workers peaked at
 how much of the reference the panel covers. Check it with
 [`validateReference`](https://github.com/vjcitn/spatialDataJourneys/reference/validateReference.md)
 rather than trusting any number here.
+
+None of these parameters makes the fit deterministic: RCTD samples cells
+at random to choose `sigma`. Set a seed before calling
+[`rctdSplitTiled`](https://github.com/vjcitn/spatialDataJourneys/reference/rctdSplitTiled.md)
+to reproduce a result; see its Details.

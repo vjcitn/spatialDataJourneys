@@ -17,7 +17,7 @@ instead of assuming, and records the finding in the journey."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">spatialDataJourneys</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -29,7 +29,7 @@ instead of assuming, and records the finding in the journey."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 3.0 example, pancreatic cancer (PDAC)</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 2.0 example, pancreatic cancer (PDAC)</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -113,6 +113,9 @@ values are integers. Otherwise the <code>data</code> layer is classified by
 its maximum: above <code>log_max</code> it is on a count scale and is used
 as-is; below, it is log-normalised and is inverted using
 <code>nCount_RNA</code>.</p>
+<p>Only <span class="pkg">SeuratObject</span> is needed, not <span class="pkg">Seurat</span>, even when the
+object holds an <code>SCTAssay</code> (a class defined in <span class="pkg">Seurat</span>): the
+layers are read from the named assay alone.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

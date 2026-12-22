@@ -5,7 +5,7 @@ Composition and marker concordance of a fitted section
 ## Usage
 
 ``` r
-cellTypeQC(x, markers = NULL, by = NULL, assay = "counts")
+cellTypeQC(x, markers = NULL, by = NULL, assay = NULL)
 ```
 
 ## Arguments
@@ -29,7 +29,8 @@ cellTypeQC(x, markers = NULL, by = NULL, assay = "counts")
 
 - assay:
 
-  assay to take marker counts from.
+  assay to take marker counts from; by default `"counts"`, or `"X"` as
+  in a table read from a SpatialData store.
 
 ## Value
 

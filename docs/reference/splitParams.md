@@ -32,9 +32,15 @@ splitParams(
 
 - cell_classes:
 
-  spot classes to purify. Restricting to confidently classified cells
-  avoids the warning raised when weights do not sum to one; `NULL`
-  purifies everything that was fitted.
+  spot classes to purify, from RCTD's `"singlet"`, `"doublet_certain"`,
+  `"doublet_uncertain"` and `"reject"`. The default purifies only cells
+  whose composition RCTD is confident of. Add `"doublet_uncertain"` to
+  purify those too, accepting that their second type, and so what is
+  subtracted, may be wrong. `"reject"` cells have all-zero weights, and
+  SPLIT empties rather than purifies them (0.3% of counts kept on the
+  PDAC section), so including them, or passing `NULL` for every fitted
+  cell, is rarely wanted. Cells outside these classes keep raw counts,
+  with `split_applied = FALSE`.
 
 - belonging_threshold:
 
@@ -47,3 +53,17 @@ splitParams(
 ## Value
 
 An `sdjParams` list.
+
+## Details
+
+**Weight sums.** SPLIT 0.3.0 warns "Some deconvolution weights do not
+sum to 1." whenever any row sum differs from 1 at all
+(`method_agnostic_purification.R`, line 186), so floating-point rounding
+of order `1e-16` triggers it on a few hundred cells of a typical
+section.
+[`rctdSplitTiled`](https://github.com/vjcitn/spatialDataJourneys/reference/rctdSplitTiled.md)
+checks the weights it passes with tolerance `sqrt(.Machine$double.eps)`.
+If no cell exceeds it, SPLIT's warning, and only that warning, is
+muffled. If any does, the package warns with the count and largest
+deviation, and SPLIT's own warning is let through as well. The count is
+recorded in the journey.

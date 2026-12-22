@@ -2,16 +2,28 @@
 
 Case studies on working with spatial omics data with Bioconductor
 
+## Screencast
+
+[A 77-second
+video](https://github.com/vjcitn/spatialDataJourneys/releases/download/screencast-2026-12-18/xenpanc_calls_tour.mp4)
+(1080p MP4, 28 MB) of RCTD cell type calls on a Xenium pancreatic
+adenocarcinoma section. It walks through the R data structures: the
+SpatialData store, its table, the RCTD result and the calls written back
+to the store. Then a napari viewer shows the calls over the H&E at
+several scales, with each transcript’s contribution to its cell’s call
+explained on hover. The scripts and recipe are in
+[`inst/scripts/viz/screencast`](https://github.com/vjcitn/spatialDataJourneys/inst/scripts/viz/screencast/make-screencast.md).
+
 # Package index
 
 ## All functions
 
 - [`ambientGradedEnrichment()`](https://github.com/vjcitn/spatialDataJourneys/reference/ambientGradedEnrichment.md)
   : Is an apparent enrichment explained by poor gene localisation?
-- [`asSpatialExperiment()`](https://github.com/vjcitn/spatialDataJourneys/reference/asSpatialExperiment.md)
-  : Read a SpatialData store as a SpatialExperiment
 - [`auditPanelCoverage()`](https://github.com/vjcitn/spatialDataJourneys/reference/auditPanelCoverage.md)
   : What the panel can and cannot distinguish in a reference
+- [`cachedZarrStore()`](https://github.com/vjcitn/spatialDataJourneys/reference/cachedZarrStore.md)
+  : Retrieve, cache and unzip a zipped SpatialData Zarr store
 - [`cellTypeQC()`](https://github.com/vjcitn/spatialDataJourneys/reference/cellTypeQC.md)
   : Composition and marker concordance of a fitted section
 - [`cellTypeReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/cellTypeReference.md)
@@ -30,6 +42,8 @@ Case studies on working with spatial omics data with Bioconductor
   : Deconvolve and purify a section over resumable tiles
 - [`referenceMeans()`](https://github.com/vjcitn/spatialDataJourneys/reference/referenceMeans.md)
   : Per-type mean expression profiles, in a named orientation
+- [`referencePCA()`](https://github.com/vjcitn/spatialDataJourneys/reference/referencePCA.md)
+  : Principal components of a reference, on all genes or on a panel
 - [`seuratToReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/seuratToReference.md)
   : Recover a reference from a Seurat object
 - [`splitParams()`](https://github.com/vjcitn/spatialDataJourneys/reference/splitParams.md)
@@ -44,6 +58,12 @@ Case studies on working with spatial omics data with Bioconductor
   : Tile a section into fixed-size squares
 - [`validateReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/validateReference.md)
   : Check a reference against a panel before committing to a long fit
+- [`xenpancReference()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancReference.md)
+  : The single-cell reference used in the xenpanc vignette
+- [`xenpancResult()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancResult.md)
+  : The fitted result of the xenpanc vignette
+- [`xenpancStore()`](https://github.com/vjcitn/spatialDataJourneys/reference/xenpancStore.md)
+  : The PDAC Xenium store used in the xenpanc vignette
 
 # Articles
 
@@ -51,5 +71,5 @@ Case studies on working with spatial omics data with Bioconductor
 
 - [spatialData
   Journeys](https://github.com/vjcitn/spatialDataJourneys/articles/spatialDataJourneys.md):
-- [A Xenium XOA 3.0 example, pancreatic cancer
+- [A Xenium XOA 2.0 example, pancreatic cancer
   (PDAC)](https://github.com/vjcitn/spatialDataJourneys/articles/xenpanc.md):

@@ -11,7 +11,7 @@ interrupted at any point resumes without recomputing finished work."></head><bod
 
     <a class="navbar-brand me-2" href="../index.html">spatialDataJourneys</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -23,7 +23,7 @@ interrupted at any point resumes without recomputing finished work."></head><bod
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 3.0 example, pancreatic cancer (PDAC)</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 2.0 example, pancreatic cancer (PDAC)</a></li>
   </ul></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -66,8 +66,9 @@ interrupted at any point resumes without recomputing finished work.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>a SpatialExperiment, as from
-<code><a href="asSpatialExperiment.html">asSpatialExperiment</a></code>.</p></dd>
+<dd><p>the section: a SingleCellExperiment such as
+<code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> of a <code>SpatialData</code> object, or a
+SpatialExperiment.</p></dd>
 
 
 <dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
@@ -102,24 +103,71 @@ one that surfaces in seconds.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A SpatialExperiment; see Details.</p>
+    <p>An object of the class of <code>x</code>; see Details.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The result is a plain SpatialExperiment following a
-convention rather than a new class: assays <code>counts</code> and (when
-purification ran) <code>purified</code>; <code>colData</code> columns <code>tile</code>,
+    <p>The section is used as it comes, typically <code>table(sd)</code> for a
+<code>SpatialData</code> object <code>sd</code>: a SingleCellExperiment
+whose counts are assay <code>"X"</code> and whose cell coordinates are
+<code>reducedDim(, "spatial")</code>. A SpatialExperiment with
+a <code>counts</code> assay and <code>spatialCoords</code> works equally. No
+conversion step is needed or wanted.</p>
+<p><strong>Coordinate space.</strong> Coordinates are used as the object carries
+them. For a Xenium table they are in the intrinsic space, which is
+already microns. The store's transformation to <code>"global"</code> is a
+scale of 4.706, <code>1 / 0.2125</code>, the reciprocal of the pixel size, so
+<code>"global"</code> is image pixels; applying it would rescale every
+distance, so it is not applied. <code>CTunit()</code> returns the NGFF
+placeholder <code>"unit"</code> and is no guide.</p>
+<p>The result is the input object, of the same class, restricted to the
+fitted cells and the genes shared with the reference, following a
+convention rather than a new class: the input's assays and
+<code>colData</code> are kept, a <code>purified</code> assay is added when
+purification ran, and <code>colData</code> gains columns <code>tile</code>,
 <code>spot_class</code>, <code>first_type</code>, <code>second_type</code>,
 <code>split_applied</code>, and <code>weights</code> as a cells-by-types matrix
-column, which inherits subsetting for free. Per-tile diagnostics are in
-<code>metadata(x)$tiles</code> and the reference's own history in
-<code>metadata(x)$reference_journey</code>.</p>
+column, which inherits subsetting for free. RCTD's other per-cell
+outputs are kept alongside, prefixed <code>rctd_</code>: <code>first_class</code>,
+<code>second_class</code>, <code>conv_all</code>, <code>conv_doublet</code>,
+<code>min_score</code>, <code>singlet_score</code>, and the matrix columns
+<code>weights_full</code> and <code>weights_unconfident</code>.</p>
+<p>Per-tile diagnostics – cells, timings, <code>sigma</code>, where sigma was
+read from, and peak memory – are in <code>metadata(x)$tiles</code>. Per-tile
+RCTD state is in <code>metadata(x)$rctd_tiles</code>, a list by tile of
+<code>config</code>, <code>proportions</code> (the fitted platform effect),
+<code>gene_list_reg</code>, <code>gene_list_bulk</code>, <code>cell_type_info</code>
+and <code>log</code>, RCTD's console output including the sigma search. The
+reference's own history is in <code>metadata(x)$reference_journey</code>.</p>
 <p>Only fitted cells are returned; cells the fit rejected for depth are
 absent, and their number is recorded in the journey. Where purification
 was restricted by <code>splitParams(cell_classes=)</code>, cells outside those
 classes carry their raw counts in the <code>purified</code> assay and
 <code>split_applied</code> is <code>FALSE</code>, so no cell silently acquires a
 purified profile it never received.</p>
+<p><strong>This function is not deterministic.</strong> RCTD (spacexr's
+<code>chooseSigmaC</code>) estimates each tile's <code>sigma</code> from a random
+sample of <code>N_fit = 1000</code> cells, drawn with <code><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample()</a></code> from the
+caller's random number stream. A different sample can select a
+different <code>sigma</code>, hence a different likelihood table, and cells
+near a decision boundary change <code>spot_class</code> or <code>first_type</code>;
+SPLIT, being deterministic given the weights, inherits the change. On
+the 24-tile PDAC section, two unseeded runs chose the same <code>sigma</code>
+in 9 tiles, where no cell changed class, and <code>sigma</code>s 0.01–0.06
+apart in 15, where 389 of 217,244 cells did. This function does not
+set a seed. To reproduce a result, call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> immediately
+before <code>rctdSplitTiled()</code>; the seed then belongs in your script,
+next to the call.</p>
+<p><strong>Interrupted runs stay reproducible.</strong> Tiles draw from the stream
+in order, so each cached tile also saves <code>.Random.seed</code> as its fit
+left it. On resume, before fitting the first tile not in the cache,
+the state saved by the tile before it is restored, and when every tile
+is cached the last tile's state is restored before returning. A run
+that is interrupted and resumed therefore gives the same result, and
+leaves the stream in the same place, as one that was not, whatever the
+stream was doing in between. This restores the state your seed
+produced; it does not choose a seed. Tile files written before 0.0.3
+carry no state; resuming past them warns, and the journey says so.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

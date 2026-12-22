@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">spatialDataJourneys</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.6</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,7 +36,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 3.0 example, pancreatic cancer (PDAC)</a></li>
+<li><a class="dropdown-item" href="../articles/xenpanc.html">A Xenium XOA 2.0 example, pancreatic cancer (PDAC)</a></li>
   </ul>
 </li>
       </ul>
@@ -75,14 +75,14 @@
 <p>In general, we will work from a Zarr store as can be consumed by the Bioconductor spatialdataR package.</p>
 <p>An example journey has steps</p>
 <ol type="1">
-<li>read the store into a <code>SpatialExperiment</code>, in the right coordinate space</li>
+<li>read the store and take its table, in its intrinsic coordinate space</li>
 <li>assemble a reference, bind relevant metadata</li>
 <li>check the reference against the panel <em>before</em> fitting</li>
 <li>deconvolve over tiles allowing for restarts and assess quality of type assertion</li>
 <li>“purify” by eliminating evidently spurious attributions</li>
 <li>audit the result at the molecule level, then at the cell level</li>
 </ol>
-<p>Every step appends to one provenance log, the <code>journey</code>, carried in <code>metadata()</code>. There are no new classes: a reference is a <code>SummarizedExperiment</code>, a result is a <code>SpatialExperiment</code>, and the conventions each function needs are asserted at its entry.</p>
+<p>Every step appends to one provenance log, the <code>journey</code>, carried in <code>metadata()</code>. There are no new classes: a reference is a <code>SummarizedExperiment</code>, a result is the store’s table – whatever class <code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> returns – with columns added, and the conventions each function needs are asserted at its entry.</p>
 </section><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
