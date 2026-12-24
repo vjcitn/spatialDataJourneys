@@ -112,24 +112,29 @@ ontoProc2 1.1.2:
   - MONDO has the diseases: MONDO:0006244 HER2 positive breast
     carcinoma, MONDO:0006256 invasive breast carcinoma, MONDO:0005184
     pancreatic ductal adenocarcinoma.
+  - NCIt has cell-level neoplastic terms that CL lacks: NCIT:C12922
+    Neoplastic Cell, NCIT:C12917 Malignant Cell and NCIT:C168534
+    Cancer-Associated Fibroblast.
 
 ### Ontology releases on hand
 
 The table lists the cached copies; their release dates come from the
 databases themselves. Semantic SQL's current builds are dated
-2026-09-26.
+2026-09-26. MONDO and NCIt were refreshed from them on 2026-12-24
+through ontoProc2. The previous copies are kept in the cache under
+archive names.
 
 | Database | Release on hand | Compressed size at the source |
 |---|---|---|
 | `cl.db` | CL 2026-06-08 (fetched 2026-12-22 from the current build) | – |
 | `pr.db` | PR 73.1 (fetched 2026-12-22 from the current build) | 729 MB |
-| `mondo.db` | MONDO 2026-05-05 | 243 MB |
+| `mondo.db` | MONDO 2026-09-01 (refreshed 2026-12-24; was 2026-05-05) | 243 MB |
 | `uberon.db` | UBERON 2025-12-04 | 195 MB |
-| `ncit.db` | NCIt 2025-08-06 (25.06e) | 550 MB |
+| `ncit.db` | NCIt 2026-03-19 (26.02d; refreshed 2026-12-24; was 2025-08-06) | 550 MB |
 | `hgnc.db` | not cached | 75 MB |
 
-CL and PR come from the current builds. MONDO, UBERON and NCIt were
-fetched before 2026-09-26, so newer builds exist. The CL terms needed
+CL, PR, MONDO and NCIt come from the current builds. Only UBERON was
+fetched before 2026-09-26, so a newer build exists. The CL terms needed
 here already appear inside `cl.db` with their labels, so UBERON matters
 only for anatomy that CL doesn't import.
 
@@ -164,8 +169,8 @@ Decided by Vince on 2026-12-24.
    references at once.
 8. **The ontology releases on hand are sufficient.**
    - Updates go through ontoProc2 when there is a specific reason.
-   - The likely first reason: refresh NCIt and MONDO, fetched
-     2025-08-06 and 2026-05-05, before evaluating them for Decision 2.
+   - NCIt and MONDO were refreshed on this basis on 2026-12-24, before
+     evaluating them for Decision 2.
 
 ## Proposed design
 
@@ -204,6 +209,11 @@ All of it is within the constraints in `CLAUDE.md`:
   |---|---|---|
   | CAFs myCAF-like | CL:0002555 | fibroblast of mammary gland (or CL:0000186, myofibroblast cell) |
   | PVL Immature | CL:4033054 | perivascular cell |
+
+  NCIt has a term for the CAF labels: NCIT:C168534
+  (Cancer-Associated Fibroblast). It could be recorded beside the CL
+  anchor, so the CAF labels keep their tumour-stroma meaning while CL
+  supplies the hierarchy (question 5).
 
   **Kind 3: neoplastic.** The anchor is the normal lineage, and
   `neoplastic` is yes.
@@ -331,8 +341,10 @@ then be read from the CL hierarchy, where the anchor terms nest.
    from Janesick et al. or 10x), or must one be drawn on the H&E? If
    drawn, does the package need a tool for it?
 5. **The neoplastic ontology:** is a cell-level ontology needed, or is a
-   disease term plus the per-cell flag enough? This is to be evaluated
-   on refreshed NCIt and MONDO (Decision 8).
+   disease term plus the per-cell flag enough? NCIt and MONDO were
+   refreshed for this evaluation on 2026-12-24 (Decision 8). A related
+   choice: should an anchor table carry an optional NCIt term beside
+   the CL anchor (e.g. NCIT:C168534 for the CAF labels)?
 6. **Refinement evidence:**
    - what statistic and threshold count as "supported"?
    - should the threshold be fixed, or reported per cell and left to

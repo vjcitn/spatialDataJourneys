@@ -214,9 +214,13 @@ OSN, never in the package.
       "cancer" labels;
     - HER2+ as the first example;
     - the ontology releases on hand are sufficient.
-  - Releases on hand: CL 2026-06-08 and PR 73.1 are current. NCIt
-    (2025-08-06) and MONDO (2026-05-05) should be refreshed via
-    ontoProc2 before they are evaluated.
+  - Releases on hand, all current semantic SQL builds: CL 2026-06-08,
+    PR 73.1, MONDO 2026-09-01 and NCIt 2026-03-19 (26.02d). MONDO and
+    NCIt were refreshed on 2026-12-24. `semsql_connect()` updates a
+    stale cache by default and archives the old copy; NCIt took 22 min
+    and is 2.7 GB on disk.
+  - NCIt has cell-level terms CL lacks: Neoplastic Cell (C12922),
+    Malignant Cell (C12917), Cancer-Associated Fibroblast (C168534).
   - CL marker relations are mostly immune; pancreatic and mammary
     epithelial and stromal terms carry few or none.
   - In ontoProc2, `DBI::dbListTables` fails on a `SemsqlConn`; use
