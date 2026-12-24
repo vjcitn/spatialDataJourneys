@@ -200,6 +200,29 @@ OSN, never in the package.
   - Settle the open questions before writing any of the proposed
     functions: do not implement from the ADR as it stands.
   - New ADRs go in `inst/ADRs/`.
+- **Cell Ontology context: `inst/ADRs/cell-ontology-context.md`
+  (Proposed).** Maps each reference label to a Cell Ontology (CL) "anchor
+  term" through ontoProc2's semantic SQL (`semsql_connect("cl")`). Also
+  declares tissue (UBERON) and disease (MONDO), and optionally refines
+  calls using marker evidence from the Protein Ontology (PR).
+  - Decided by Vince on 2026-12-24:
+    - a Shiny review app hosted in the package;
+    - a separate neoplastic ontology (NCIt/MONDO to evaluate);
+    - refinement optional, with the anchor term always kept;
+    - PR cross-references preferred over `cl.db` synonym matching;
+    - a per-cell neoplastic flag, from pathology or from reference
+      "cancer" labels;
+    - HER2+ as the first example;
+    - the ontology releases on hand are sufficient.
+  - Releases on hand: CL 2026-06-08 and PR 73.1 are current. NCIt
+    (2025-08-06) and MONDO (2026-05-05) should be refreshed via
+    ontoProc2 before they are evaluated.
+  - CL marker relations are mostly immune; pancreatic and mammary
+    epithelial and stromal terms carry few or none.
+  - In ontoProc2, `DBI::dbListTables` fails on a `SemsqlConn`; use
+    `run_query(con, sql)`. The label table is `rdfs_label_statement`
+    (`subject`, `value`).
+  - 6 open questions; do not implement until they are settled.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.
