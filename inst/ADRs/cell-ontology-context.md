@@ -1,6 +1,6 @@
 # ADR: Cell Ontology terms, context and marker evidence for cell-type calls
 
-- **Status:** Proposed. Eight directions were decided by Vince on
+- **Status:** Proposed. Ten directions were decided by Vince on
   2026-12-24 (see Decisions so far). The rest is open.
 - **Date:** 2026-12-24
 - **Related:** `inst/ADRs/multi-reference-design.md` (comparing fits;
@@ -90,14 +90,12 @@ ontoProc2 1.1.2:
   - 17 terms are entailed to be part of the pancreas
     (UBERON:0001264), e.g. ductal, acinar and stellate cells.
 - **Marker relations are mostly immune.**
-  - In all, CL links 591 terms to 297 PR proteins through 1,429 edges.
-  - The genes most often linked are immune markers: ITGAM, CD4, CD8A,
-    MS4A1, CD38, KIT, CD19, CD3E, IL7R and CD14. On the xenpanc panel,
-    81 of 375 genes map to one of those PR terms (by PR exact synonym)
-    and reach 277 CL terms through 586 edges.
-  - The same count for the HER2+ panel has not yet been made.
-  - About half of the marker edges reaching the xenpanc panel are
-    "lacks plasma membrane part": negative markers.
+  - CL terms cite 297 PR terms as markers. The panel genes most often
+    linked are PTPRC, ITGAM, CD4, CD8A, KIT, MS4A1, CD19, NCAM1, CD3E
+    and IL7R.
+  - More than half of the marker relations that reach either panel are
+    negative ("lacks plasma membrane part"). Counts per panel are in
+    "Panel genes, PR and CL" below.
 - **Epithelial and stromal terms have few marker relations.**
   "Pancreatic ductal cell" has a location and a function but no PR
   marker. CL's 377 NS-Forest marker sets cover only lung, neocortex and
@@ -105,7 +103,7 @@ ontoProc2 1.1.2:
 - **Gene-to-protein mapping is indirect in `cl.db`.** Its PR terms carry
   no HGNC cross-reference. The gene symbol appears only as an exact
   synonym and inside the definition ("a translation product of the human
-  CD19 gene").
+  CD19 gene"). `pr.db` has the direct link (below).
 - **Neoplastic cells are barely represented.**
   - CL has only "neoplastic cell" (CL:0001063) and "malignant cell"
     (CL:0001064), and no "cancer-associated fibroblast".
@@ -115,6 +113,93 @@ ontoProc2 1.1.2:
   - NCIt has cell-level neoplastic terms that CL lacks: NCIT:C12922
     Neoplastic Cell, NCIT:C12917 Malignant Cell and NCIT:C168534
     Cancer-Associated Fibroblast.
+
+### Panel genes, PR and CL
+
+Computed on 2026-12-24 by `inst/scripts/ontology/panel_pr_cl.R` (CL
+2026-06-08, PR 73.1). The HER2+ anchors used are in
+`inst/scripts/ontology/her2_anchors.csv`.
+
+**The chain from a panel gene to CL**, following Decision 4:
+1. The panel symbol is an HGNC gene class in `pr.db`, labelled e.g.
+   "CD19 (human)".
+2. `obo:pr#has_gene_template` links that class to the human PR protein
+   (PR:P15391).
+3. `rdfs:subClassOf` leads to the gene-level PR term (PR:000001002,
+   "CD19 molecule"), the one CL cites.
+
+**Coverage of the mapping:**
+- 20,137 HGNC genes have a human PR term in `pr.db`; 18,943 of them
+  reach a gene-level term.
+- Of the 297 PR terms CL cites, 278 resolve to exactly one gene and
+  none to more than one.
+- The 19 that don't resolve are complexes ("T cell receptor co-receptor
+  CD8"), families ("chemokine receptor") and proteins with no human
+  form (e.g. lymphocyte antigen 6G).
+- **Compared with synonym matching:** the mapping finds every marker
+  gene that exact-synonym matching in `cl.db` finds. It adds RORC,
+  PDGFRA, LUM and KLRB1 on both panels, and ENTPD1 and ITGA1 on
+  xenpanc.
+- **Retired symbols:** 8 HER2+ symbols are not found: FAM49A, QARS,
+  LARS, WARS, KARS, NARS, C15orf48 and NDUFA4L2.
+  - The panel uses retired names. The current names (CYRIB, QARS1,
+    LARS1, WARS1, KARS1, NARS1) are in `pr.db`.
+  - NMES1 (for C15orf48) has no human PR term, and NDUFA4L2 has only a
+    mouse one.
+  - None of the eight is a CL marker under its current name, so the
+    counts below are unaffected.
+  - A systematic fix needs HGNC's previous symbols, from `hgnc.db`.
+
+**Per panel:**
+
+| | HER2+ | xenpanc |
+|---|---|---|
+| Panel genes | 313 | 375 |
+| Found as HGNC symbols in `pr.db` | 305 | 375 |
+| Genes that are CL markers | 56 | 80 |
+| Marker relations (CL term → panel gene) | 580 | 666 |
+| ...positive | 272 | 311 |
+| ...negative | 308 | 355 |
+| CL terms with a panel marker | 285 | 309 |
+| Tissue CL terms (mammary gland; pancreas) | 17 | 17 |
+| ...with a panel marker | 1 (luminal hormone-sensing cell: ESR1) | 0 |
+
+**Panel markers of the tentative HER2+ anchors,** counting markers
+inherited from CL ancestors (`entailed_edge`):
+
+| Anchor term | Positive | Negative |
+|---|---|---|
+| luminal hormone-sensing cell of mammary gland | ESR1 | – |
+| plasmablast | CD19, CD27 | CD3E, MS4A1 |
+| memory B cell | CD19, MS4A1 | CD3E |
+| naive B cell | CD19, MS4A1 | CD27, CD3E |
+| CD4-positive, alpha-beta T cell | CD4 | – |
+| CD8-positive, alpha-beta T cell | CD8A, CD8B | CD4 |
+| mast cell (Flex "Mast Cells") | FCER1A, KIT | IL3RA |
+| natural killer cell | – | CD14, CD19, CD3E, MS4A1 |
+| dendritic cell | – | CD19, CD3E, MS4A1, NCAM1 |
+
+These anchors have no panel marker at all:
+- luminal progenitor, basal-myoepithelial and mammary gland epithelial
+  cell;
+- fibroblast of mammary gland, perivascular cell and pericyte;
+- mature NK T cell, macrophage and monocyte;
+- endothelial cell.
+
+**Why the broad types are empty.** CL defines T cell, macrophage and
+endothelial cell by developmental origin and function, not by
+proteins. Their protein markers sit on subtypes, such as CD4 and CD8
+on αβ T cells. CL also has 155 marker relations to GO complexes, such
+as the T cell receptor complex. Using those would need GO's gene
+annotations, a further source.
+
+**What follows for this ADR:**
+- PR-based refinement (section 5) is realistic only for lymphocytes and
+  mast cells: B-cell states, CD4 vs CD8, plasmablast vs B cell.
+- Myeloid, epithelial, stromal and endothelial refinement needs marker
+  sources outside CL.
+- Negative relations outnumber positive ones, so how to use them on
+  sparse counts (see Limits) matters more than first thought.
 
 ### Ontology releases on hand
 
@@ -171,6 +256,14 @@ Decided by Vince on 2026-12-24.
    - Updates go through ontoProc2 when there is a specific reason.
    - NCIt and MONDO were refreshed on this basis on 2026-12-24, before
      evaluating them for Decision 2.
+9. **GO is worth exploring.** CL's relations to GO complexes, resolved
+   to genes through GO annotations, may supply markers for the broad
+   types that have no PR markers (see "Panel genes, PR and CL").
+10. **Cell-surface marker evidence will come from outside the
+    ontologies.** The panel results make it unlikely that CL and PR
+    will supply enough surface markers. The ontologies supply the
+    vocabulary and hierarchy, and another resource the markers.
+    Choosing that resource is open (question 8).
 
 ## Proposed design
 
@@ -253,6 +346,8 @@ immune types). They are found from `entailed_edge`.
 - The gene–PR link comes from PR's cross-references (Decision 4).
   `cl.db` synonyms are a fallback, flagged as such.
 - Panel genes with no PR term are reported, not dropped silently.
+- `inst/scripts/ontology/panel_pr_cl.R` implements this table as a
+  standalone script. Its results are in "Panel genes, PR and CL".
 
 ### 5. Optional refinement of calls (Decision 3)
 
@@ -349,3 +444,13 @@ then be read from the CL hierarchy, where the anchor terms nest.
    - what statistic and threshold count as "supported"?
    - should the threshold be fixed, or reported per cell and left to
      the user?
+7. **Widening marker sources within the ontologies:**
+   - should `hgnc.db` be fetched (75 MB), so retired panel symbols map
+     through HGNC's previous symbols?
+   - how should CL's 155 relations to GO complexes be resolved to
+     genes (Decision 9)? GO annotations for human, from which source
+     and with which evidence codes?
+8. **The marker resource outside the ontologies (Decision 10):** which
+   one? Candidates include published marker databases, the references'
+   own differential expression, and a fuller atlas (the scOh PDAC atlas
+   for xenpanc). How are its cell types tied to CL anchor terms?

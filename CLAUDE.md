@@ -226,7 +226,14 @@ OSN, never in the package.
   - In ontoProc2, `DBI::dbListTables` fails on a `SemsqlConn`; use
     `run_query(con, sql)`. The label table is `rdfs_label_statement`
     (`subject`, `value`).
-  - 6 open questions; do not implement until they are settled.
+  - Also decided: GO is worth exploring (CL's 155 relations to GO
+    complexes). Cell-surface marker evidence will come from a resource
+    outside the ontologies, which supply vocabulary and hierarchy.
+  - `inst/scripts/ontology/panel_pr_cl.R` (standalone) maps a panel to
+    CL markers through `pr.db` (HGNC → `has_gene_template` → gene-level
+    PR). HER2+: 56 of 313 genes are CL markers; xenpanc: 80 of 375;
+    almost all immune. Results are in the ADR.
+  - 8 open questions; do not implement until they are settled.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.

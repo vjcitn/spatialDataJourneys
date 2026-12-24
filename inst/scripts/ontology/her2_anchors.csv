@@ -1,0 +1,20 @@
+label,curie
+Mature Luminal,CL:4033058
+Luminal Progenitors,CL:0009116
+Myoepithelial,CL:0002324
+Cancer Her2 SC,CL:0002327
+CAFs myCAF-like,CL:0002555
+PVL Immature,CL:4033054
+Plasmablasts,CL:0000980
+B cells Memory,CL:0000787
+B cells Naive,CL:0000788
+T cells CD4+,CL:0000624
+T cells CD8+,CL:0000625
+NK cells,CL:0000623
+NKT cells,CL:0000814
+Macrophage,CL:0000235
+Monocyte,CL:0000576
+DCs,CL:0000451
+Endothelial ACKR1,CL:0000115
+PVL Differentiated,CL:0000669
+Mast Cells (Flex),CL:0000097
