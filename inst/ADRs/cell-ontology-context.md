@@ -121,8 +121,8 @@ ontoProc2 1.1.2:
 The table lists the cached copies; their release dates come from the
 databases themselves. Semantic SQL's current builds are dated
 2026-09-26. MONDO and NCIt were refreshed from them on 2026-12-24
-through ontoProc2. The previous copies are kept in the cache under
-archive names.
+through ontoProc2. ontoProc2 archived the previous copies, which were
+then removed from the cache.
 
 | Database | Release on hand | Compressed size at the source |
 |---|---|---|
