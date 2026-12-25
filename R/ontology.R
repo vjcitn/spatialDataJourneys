@@ -137,8 +137,11 @@
 #'
 #' @examples
 #' if (requireNamespace("ontoProc2", quietly = TRUE)) {
-#'     clAncestors("CL:0000625")
-#'     clDescendants("CL:0000235", max_depth = 1, tissue = "UBERON:0001911")
+#'     ## CD8-positive, alpha-beta T cell, up to "cell"
+#'     print(clAncestors("CL:0000625"))
+#'     ## macrophage subtypes, flagged for the mammary gland
+#'     d <- clDescendants("CL:0000235", max_depth = 1, tissue = "UBERON:0001911")
+#'     print(d[, c("label", "part_of", "in_tissue")])
 #' }
 #' @export
 clAncestors <- function(curie, cl_db = NULL) {
@@ -288,7 +291,8 @@ clMarkers <- function(curie, panel = NULL, inherit = TRUE, cl_db = NULL) {
         have <- sub("\\.csv$", "", list.files(dir, pattern = "\\.csv$"))
         if (!(is.character(ref) && length(ref) == 1L && ref %in% have))
             stop("'ref' must be a data.frame with columns label and curie, or one of: ",
-                 paste(have, collapse = ", "))
+                 paste(have, collapse = ", "),
+                 " (see listReferences(); references without an anchor table have none yet)")
         a <- utils::read.csv(file.path(dir, paste0(ref, ".csv")), stringsAsFactors = FALSE)
     }
     if (!all(c("label", "curie") %in% names(a)))
@@ -301,8 +305,9 @@ clMarkers <- function(curie, panel = NULL, inherit = TRUE, cl_db = NULL) {
 #'
 #' Each label of a cell type reference is mapped to one Cell Ontology (CL)
 #' "anchor term" (see \code{inst/ADRs/cell-ontology-context.md}). The
-#' package ships tentative anchor tables, not yet reviewed; their names
-#' are listed by the error message for an unknown \code{ref}.
+#' package ships tentative anchor tables, not yet reviewed;
+#' [listReferences()] shows which references have one (column
+#' \code{anchors}).
 #' \code{"wu_minor"} covers the 29 \code{celltype_minor} labels of Wu et
 #' al. (2021), used for the HER2+ Xenium section.
 #'
@@ -372,8 +377,8 @@ referenceCellTypes <- function(ref = "wu_minor", cl_db = NULL) {
 #'         "her2_xenium_breast.txt", package = "spatialDataJourneys"))
 #'     ctx <- cellTypeContext("wu_minor", "T cells CD8+", panel = panel,
 #'                            tissue = "UBERON:0001911")
-#'     ctx
-#'     ctx$markers[ctx$markers$on_panel, ]
+#'     print(ctx)
+#'     print(ctx$markers[ctx$markers$on_panel, c("symbol", "direction", "source")])
 #' }
 #' @export
 cellTypeContext <- function(ref, label, panel = NULL, tissue = NULL,

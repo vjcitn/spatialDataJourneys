@@ -29,6 +29,20 @@ test_that("the wu_minor anchor table and the HER2+ panel are well formed", {
     expect_identical(length(p), 313L)
 })
 
+test_that("listReferences catalogues references and their anchor tables", {
+    r <- listReferences()
+    expect_true(all(c("name", "tissue", "n_types", "anchors", "getter") %in% names(r)))
+    expect_false(anyDuplicated(r$name) > 0)
+    expect_true(all(grepl("^UBERON:[0-9]{7}$", r$tissue)))
+    ## every named anchor table is shipped, every getter is exported
+    for (a in r$anchors[!is.na(r$anchors)])
+        expect_s3_class(spatialDataJourneys:::.anchorTable(a), "data.frame")
+    expect_true(all(r$getter[!is.na(r$getter)] %in%
+                    getNamespaceExports("spatialDataJourneys")))
+    expect_identical(r$n_types[r$name == "wu_minor"],
+                     nrow(spatialDataJourneys:::.anchorTable("wu_minor")))
+})
+
 skip_on_cran()
 skip_if_not_installed("ontoProc2")
 skip_if_not_installed("DBI")

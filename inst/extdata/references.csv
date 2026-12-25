@@ -1,0 +1,5 @@
+name,description,citation,tissue,label_column,n_types,anchors,getter,used_with
+xenpanc_geosketch,"PDAC atlas training set, 3,000-cell geosketch","Oh et al. 2023, Nat Commun 14:5226",UBERON:0001264,CellType1,8,,xenpancReference,xenpanc Xenium section (pancreas)
+flex,"10x Flex single-cell, same tissue block as the HER2+ Xenium section","Janesick et al. 2023, PMID 38114474",UBERON:0001911,,17,,,HER2+ Xenium FFPE Human Breast Cancer Rep1
+wu,Wu breast cancer atlas celltype_major,"Wu et al. 2021, PMID 34493872",UBERON:0001911,celltype_major,9,,,HER2+ Xenium FFPE Human Breast Cancer Rep1
+wu_minor,"Wu breast cancer atlas celltype_minor, same cells as wu","Wu et al. 2021, PMID 34493872",UBERON:0001911,celltype_minor,29,wu_minor,,HER2+ Xenium FFPE Human Breast Cancer Rep1
