@@ -15,7 +15,7 @@
 #' out with the object.
 #'
 #' @param x an object with \code{metadata}, typically a
-#'   \linkS4class{SummarizedExperiment} or \linkS4class{SpatialExperiment}.
+#'   \link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment} or \link[SpatialExperiment:SpatialExperiment]{SpatialExperiment}.
 #' @return A \code{DataFrame} with columns \code{time}, \code{step} and
 #'   \code{detail}, or \code{NULL} when the object carries no journey.
 #' @examples

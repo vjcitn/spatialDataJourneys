@@ -162,7 +162,7 @@ panelQC <- function(points, qv_min = 20, unassigned = "UNASSIGNED",
 #' biology.
 #'
 #' @param x output of \code{\link{rctdSplitTiled}}, or any
-#'   \linkS4class{SummarizedExperiment} with the assay named below.
+#'   \link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment} with the assay named below.
 #' @param cells the suspect subset: a logical vector over
 #'   \code{colnames(x)}, or cell identifiers.
 #' @param localization output of \code{\link{panelQC}}, or any data frame

@@ -45,7 +45,7 @@ decomposed with \code{stats::prcomp}.
 The components are stored as a cells-by-components matrix column of
 \code{colData(ref)}, named \code{name}, so they subset with the
 reference and the reference remains a plain
-\linkS4class{SummarizedExperiment}. The rotation, variance explained,
+\link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment}. The rotation, variance explained,
 and the genes used are in \code{metadata(ref)$pca[[name]]}.
 }
 \examples{

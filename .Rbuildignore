@@ -12,3 +12,4 @@
 ^vignettes/.quarto$
 ^upd$
 __pycache__
+^LICENSE$

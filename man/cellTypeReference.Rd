@@ -34,7 +34,7 @@ distinguish. Removed before any count is taken.}
 as counts directly; see \code{\link{seuratToReference}}.}
 }
 \value{
-A \linkS4class{SummarizedExperiment} with one \code{counts}
+A \link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment} with one \code{counts}
   assay, one label column, and a journey.
 }
 \description{

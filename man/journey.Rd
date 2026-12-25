@@ -8,7 +8,7 @@ journey(x)
 }
 \arguments{
 \item{x}{an object with \code{metadata}, typically a
-\linkS4class{SummarizedExperiment} or \linkS4class{SpatialExperiment}.}
+\link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment} or \link[SpatialExperiment:SpatialExperiment]{SpatialExperiment}.}
 }
 \value{
 A \code{DataFrame} with columns \code{time}, \code{step} and

@@ -32,7 +32,7 @@
 #' @param notes further provenance worth keeping, as a character vector.
 #' @param derivation how the counts were obtained, when they were not read
 #'   as counts directly; see \code{\link{seuratToReference}}.
-#' @return A \linkS4class{SummarizedExperiment} with one \code{counts}
+#' @return A \link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment} with one \code{counts}
 #'   assay, one label column, and a journey.
 #' @seealso \code{\link{seuratToReference}} to recover counts from a Seurat
 #'   object, \code{\link{validateReference}} to check the reference against
@@ -300,7 +300,7 @@ referenceMeans <- function(ref, genes = NULL,
 #' The components are stored as a cells-by-components matrix column of
 #' \code{colData(ref)}, named \code{name}, so they subset with the
 #' reference and the reference remains a plain
-#' \linkS4class{SummarizedExperiment}. The rotation, variance explained,
+#' \link[SummarizedExperiment:SummarizedExperiment-class]{SummarizedExperiment}. The rotation, variance explained,
 #' and the genes used are in \code{metadata(ref)$pca[[name]]}.
 #'
 #' @param ref a reference from \code{\link{cellTypeReference}}.

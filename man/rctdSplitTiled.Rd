@@ -16,9 +16,9 @@ rctdSplitTiled(
 )
 }
 \arguments{
-\item{x}{the section: a \linkS4class{SingleCellExperiment} such as
+\item{x}{the section: a \link[SingleCellExperiment:SingleCellExperiment]{SingleCellExperiment} such as
 \code{table()} of a \code{SpatialData} object, or a
-\linkS4class{SpatialExperiment}.}
+\link[SpatialExperiment:SpatialExperiment]{SpatialExperiment}.}
 
 \item{reference}{a reference from \code{\link{cellTypeReference}}.}
 
@@ -46,9 +46,9 @@ interrupted at any point resumes without recomputing finished work.
 }
 \details{
 The section is used as it comes, typically \code{table(sd)} for a
-\code{SpatialData} object \code{sd}: a \linkS4class{SingleCellExperiment}
+\code{SpatialData} object \code{sd}: a \link[SingleCellExperiment:SingleCellExperiment]{SingleCellExperiment}
 whose counts are assay \code{"X"} and whose cell coordinates are
-\code{reducedDim(, "spatial")}. A \linkS4class{SpatialExperiment} with
+\code{reducedDim(, "spatial")}. A \link[SpatialExperiment:SpatialExperiment]{SpatialExperiment} with
 a \code{counts} assay and \code{spatialCoords} works equally. No
 conversion step is needed or wanted.
 
