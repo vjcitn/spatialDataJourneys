@@ -189,9 +189,8 @@ These anchors have no panel marker at all:
 **Why the broad types are empty.** CL defines T cell, macrophage and
 endothelial cell by developmental origin and function, not by
 proteins. Their protein markers sit on subtypes, such as CD4 and CD8
-on αβ T cells. CL also has 155 marker relations to GO complexes, such
-as the T cell receptor complex. Using those would need GO's gene
-annotations, a further source.
+on αβ T cells. CL also has marker relations to GO cellular components
+(next subsection).
 
 **What follows for this ADR:**
 - PR-based refinement (section 5) is realistic only for lymphocytes and
@@ -200,6 +199,118 @@ annotations, a further source.
   sources outside CL.
 - Negative relations outnumber positive ones, so how to use them on
   sparse counts (see Limits) matters more than first thought.
+
+### GO complexes as markers
+
+Explored on 2026-12-24 (Decision 9). The scratch scripts are not in the
+repository.
+
+**Method:**
+- **The relations:** CL has 165 marker relations (the predicates in
+  Terms and symbols) to 53 GO cellular-component terms.
+- **Complexes kept:** only 18 of the terms are protein complexes
+  (descendants of GO:0032991, protein-containing complex), carrying 93
+  relations. The other 35 are organelles and structures (nucleolus,
+  azurophil granule, microvillus, cilium) and cannot sensibly become
+  gene markers.
+- **Genes per complex:** each complex was resolved to the human genes
+  annotated to it or to its sub-complexes, from `org.Hs.eg.db` 3.24.6
+  (GO annotations of 2026-10-19). Electronic-only (IEA) and no-data
+  (ND) evidence were excluded.
+
+**Gains.** The T cell receptor complex brings CD3D, CD3E, CD3G, CD247
+and TRAC, and the B cell receptor complex CD79A and CD79B. None of
+these came through PR. With markers inherited from ancestors, the HER2+
+anchors gain:
+
+| Anchor term | Through PR | Added through GO complexes |
+|---|---|---|
+| CD4-positive, alpha-beta T cell | CD4 | CD3D, CD3E, CD3G, CD247, TRAC, CD8A, CD8B |
+| CD8-positive, alpha-beta T cell | CD8A, CD8B | CD3D, CD3E, CD3G, CD247, TRAC, CD4 |
+| mature NK T cell | – | the same T cell receptor set |
+| naive B cell | CD19, MS4A1 | CD79A, CD79B, PIGR |
+
+Across CL, GO complexes give 34 terms a HER2+ panel marker (13 with no
+PR marker) and 72 a xenpanc marker (31 with no PR marker). Broad
+"T cell" still has none: the complex relations sit on αβ T cells and
+below.
+
+**Problems:**
+1. **Members are not all markers.** GO annotates co-receptors and
+   signalling partners to the T cell receptor complex:
+   - CD4 becomes a positive marker of CD8 T cells and the reverse,
+     erasing the one distinction PR gave;
+   - on xenpanc, SYK and CEACAM1 come in the same way;
+   - PIGR, the epithelial poly-Ig receptor, arrives through
+     "immunoglobulin complex".
+2. **General complexes pull in too much.** Where CL cites "immunoglobulin
+   complex" or "MHC protein complex", every isotype or class comes along.
+   Naive B cells get the IgG genes on xenpanc, and HLA-B (class I) arrives
+   with MHC class II.
+3. **Negative relations become wrong in RNA.**
+   - CL says a plasma cell lacks surface immunoglobulin and MHC class
+     II. Resolved to genes, IGHG1–4, IGKC, JCHAIN, CD79A/B and CD74
+     become negative markers of plasma cells.
+   - Those genes are among plasma cells' most abundant transcripts:
+     membrane and secreted immunoglobulin come from the same genes, and
+     a panel cannot tell them apart.
+
+**Restrictions this suggests:**
+- positive relations only;
+- each complex resolved to its core subunits from a curated source,
+  not to every gene annotated beneath it;
+- markers obtained this way flagged in the marker table as "via GO
+  complex".
+
+Even this route needs curation from outside the ontologies before it
+gives RNA markers, which supports Decision 10.
+
+### ComplexPortal as the source of core subunits
+
+ComplexPortal (EBI) curates complexes with their subunits, and annotates
+each complex with GO terms. Tested on 2026-12-24 with the human file
+(`complextab/9606.tsv`, release 2026-10-17, 2,533 complexes):
+- **Mapping:** a CL-cited GO complex was matched to every ComplexPortal
+  complex annotated to that term or one of its GO descendants.
+- **Subunits to genes:** subunits are UniProt accessions. They were
+  mapped to HGNC symbols through the human PR terms in `pr.db`, whose
+  ids are UniProt accessions; 3,658 of 3,749 map.
+
+The 18 CL-cited complexes fall into three groups:
+
+| Group | Cited GO complexes | ComplexPortal subunits on the panels |
+|---|---|---|
+| Fixed | T cell receptor; αβ TCR; γδ TCR | HER2+: CD247, CD3D, CD3E, CD3G, TRAC. xenpanc: CD247, CD3D, CD3E |
+| Unchanged | immunoglobulin complex and the IgG, IgA, IgM, IgD and IgE complexes | xenpanc: IGHG1–4, IGHM, IGKC, IGLC3. HER2+: none |
+| Lost | B cell receptor; pre-BCR; pre-TCR; MHC class II; Fc-gamma receptor III | none: ComplexPortal has no human complex annotated to these terms |
+
+- **Fixed (problem 1).**
+  - ComplexPortal's four T cell receptor complexes contain only the
+    receptor chains and the CD3/CD247 signalling module.
+  - CD4, CD8A, CD8B, SYK, CEACAM1 and TRAT1 drop out, so CD4 and CD8
+    again separate the two αβ T cell subsets.
+- **Unchanged (problems 2 and 3).**
+  - Its immunoglobulin complexes are heavy- and light-chain constant
+    regions, one entry per isotype and light chain. PIGR and JCHAIN
+    drop out.
+  - "Immunoglobulin complex" still brings every isotype.
+  - Membrane and secreted forms are not separated, so the plasma-cell
+    negatives are as wrong as before.
+  - "MHC protein complex" resolves to class I only (HLA-A/B/C/E/F/G with
+    B2M), which is still the wrong class for CL's MHC class II
+    relations.
+- **Lost.**
+  - CD79A and CD79B came only through GO's B cell receptor
+    annotations. ComplexPortal has no human BCR, so naive B cells lose
+    them.
+  - Likewise for CD247, FCER1G and FCGR3A from the Fc-gamma receptor
+    III complex.
+
+**Net effect.** ComplexPortal is a good source of core subunits where it
+has the complex. Its coverage of these immune receptor complexes is
+partial. The T cell receptor complex is the one case where it adds a
+correct, specific marker set to the PR markers: CD3D, CD3E, CD3G,
+CD247, TRAC. A rule combining the two sources is open question 7.
 
 ### Ontology releases on hand
 
@@ -447,9 +558,15 @@ then be read from the CL hierarchy, where the anchor terms nest.
 7. **Widening marker sources within the ontologies:**
    - should `hgnc.db` be fetched (75 MB), so retired panel symbols map
      through HGNC's previous symbols?
-   - how should CL's 155 relations to GO complexes be resolved to
-     genes (Decision 9)? GO annotations for human, from which source
-     and with which evidence codes?
+   - should CL's relations to GO complexes be resolved to genes
+     (Decision 9) under the restrictions in "GO complexes as markers"?
+     ComplexPortal gives the right subunits for the T cell receptor but
+     has no BCR, MHC class II or Fc-gamma receptor III. Possible rules:
+     - ComplexPortal only, accepting the losses;
+     - ComplexPortal where it has the complex, otherwise GO annotations
+       to the most specific cited term;
+     - a short hand-curated list for the immune receptor complexes,
+       recorded with its sources.
 8. **The marker resource outside the ontologies (Decision 10):** which
    one? Candidates include published marker databases, the references'
    own differential expression, and a fuller atlas (the scOh PDAC atlas

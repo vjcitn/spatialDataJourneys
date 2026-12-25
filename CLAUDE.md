@@ -226,7 +226,7 @@ OSN, never in the package.
   - In ontoProc2, `DBI::dbListTables` fails on a `SemsqlConn`; use
     `run_query(con, sql)`. The label table is `rdfs_label_statement`
     (`subject`, `value`).
-  - Also decided: GO is worth exploring (CL's 155 relations to GO
+  - Also decided: GO is worth exploring (CL's marker relations to GO
     complexes). Cell-surface marker evidence will come from a resource
     outside the ontologies, which supply vocabulary and hierarchy.
   - `inst/scripts/ontology/panel_pr_cl.R` (standalone) maps a panel to
