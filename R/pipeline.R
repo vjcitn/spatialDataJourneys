@@ -321,7 +321,7 @@ rctdSplitTiled <- function(x, reference,
          length(g), length(setdiff(rownames(cnt), g)))
 
     if (validate) validateReference(reference, panel = rownames(cnt),
-                                    rctd = rctd)
+                                    rctd = rctd, verbose = verbose)
 
     ## Depth floors scale with the data when not supplied: a fixed default
     ## tuned for one platform's depth is wrong on another's.

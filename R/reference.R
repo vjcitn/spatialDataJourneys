@@ -417,6 +417,8 @@ referencePCA <- function(ref, genes = NULL, ntop = 2000L, ncomp = 20L,
 #'   it is a parameter because it is not documented and may vary.
 #' @param error stop when the configured threshold fails, rather than only
 #'   warning.
+#' @param verbose print the table of thresholds. Turn off to check without
+#'   output; a failure still warns or stops.
 #' @return Invisibly, a \code{DataFrame} with one row per threshold:
 #'   cells surviving, types surviving, and the smallest type.
 #' @examples
@@ -434,7 +436,8 @@ referencePCA <- function(ref, genes = NULL, ntop = 2000L, ncomp = 20L,
 #' @export
 validateReference <- function(ref, panel, rctd = rctdParams(),
                               thresholds = c(0, 10, 25, 50, 100),
-                              hard_floor = 12L, error = TRUE) {
+                              hard_floor = 12L, error = TRUE,
+                              verbose = TRUE) {
     .assertReference(ref)
     m <- SummarizedExperiment::assay(ref, "counts")
     lab <- factor(SummarizedExperiment::colData(ref)[[.labelCol(ref)]])
@@ -492,10 +495,10 @@ validateReference <- function(ref, panel, rctd = rctdParams(),
             "unrestricted references."),
             thr[i], paste(fail, collapse = " and "),
             stats::median(dep), stats::quantile(dep, 0.1))
-        print(res)
+        if (verbose) print(res)
         if (error) stop(txt, call. = FALSE) else warning(txt, call. = FALSE)
         return(invisible(res))
     }
-    print(res)
+    if (verbose) print(res)
     invisible(res)
 }

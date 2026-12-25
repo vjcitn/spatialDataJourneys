@@ -10,7 +10,8 @@ validateReference(
   rctd = rctdParams(),
   thresholds = c(0, 10, 25, 50, 100),
   hard_floor = 12L,
-  error = TRUE
+  error = TRUE,
+  verbose = TRUE
 )
 }
 \arguments{
@@ -30,6 +31,9 @@ it is a parameter because it is not documented and may vary.}
 
 \item{error}{stop when the configured threshold fails, rather than only
 warning.}
+
+\item{verbose}{print the table of thresholds. Turn off to check without
+output; a failure still warns or stops.}
 }
 \value{
 Invisibly, a \code{DataFrame} with one row per threshold:

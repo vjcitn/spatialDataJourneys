@@ -121,10 +121,8 @@ Started 2026-12-10. Version 0.0.9.
 ## State of the code
 
 All files parse and all definitions load. On 2026-12-25, `devtools::test()`
-ran 143 expectations and 142 passed: `test-params.R` 42, `test-ontology.R`
-40, `test-reference.R` 28, `test-store.R` 17, `test-tiles.R` 16. The one
-failure is the `expect_silent()` at `test-reference.R:50`: the call under
-test prints its `ref_UMI_min` sweep table. It is older than 0.0.7.
+ran 145 expectations and all passed: `test-params.R` 42, `test-ontology.R`
+40, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16.
 
 The SummarizedExperiment-dependent functions, first written in a sandbox
 without Bioconductor, now run: `test-reference.R` exercises them, and the

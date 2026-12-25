@@ -48,9 +48,15 @@ test_that("validateReference catches a panel-restricted depth threshold", {
         validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 100)),
         "ref_UMI_min")
     expect_silent(
-        invisible(validateReference(ref, panel,
-                                    rctd = rctdParams(ref_UMI_min = 0),
-                                    error = FALSE)))
+        validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 0),
+                          error = FALSE, verbose = FALSE))
+    expect_output(
+        validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 0)),
+        "ref_UMI_min")
+    expect_warning(
+        validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 100),
+                          error = FALSE, verbose = FALSE),
+        "cell types are lost")
 })
 
 test_that("auditPanelCoverage orders the least supported type first", {
