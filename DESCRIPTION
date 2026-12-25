@@ -1,8 +1,10 @@
 Package: spatialDataJourneys
 Title: Reproducible Journeys Through Spatial Transcriptomics Cell Typing
 Version: 0.0.9
-Authors@R: person("Vincent", "Carey", email = "stvjc@channing.harvard.edu",
-                  role = c("aut", "cre"))
+Authors@R: c(
+    person("Vincent", "Carey", email = "stvjc@channing.harvard.edu",
+           role = c("aut", "cre")),
+    person("Claude", "Opus", role = "eng"))
 Description: Tools for a recurring sequence of moves in single-cell resolution
     spatial transcriptomics: working directly on the table of a SpatialData
     store in its intrinsic coordinate space, assembling a minimal
