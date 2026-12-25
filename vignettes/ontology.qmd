@@ -1,0 +1,341 @@
+---
+title: "Cell types in context: the Cell Ontology behind a reference"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{Cell types in context: the Cell Ontology behind a reference}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+format:
+  html:
+    toc: true
+---
+
+```{r setup, include = FALSE}
+## Every chunk queries the Cell Ontology through ontoProc2 (in Suggests).
+## The first query downloads CL's semantic SQL build into ontoProc2's cache.
+knitr::opts_chunk$set(eval = requireNamespace("ontoProc2", quietly = TRUE) &&
+                          requireNamespace("RSQLite", quietly = TRUE),
+                      collapse = TRUE, comment = "#>")
+```
+
+```{r load, message = FALSE}
+library(spatialDataJourneys)
+```
+
+# 1. Why an ontology
+
+A cell-type reference names its types in its own words: "T cells CD8+",
+"CAFs myCAF-like", "Cancer Her2 SC". The same type has other names in other
+references, and nothing in the label says what the type is a kind of,
+which tissue it belongs to, or which genes should mark it. A call made with
+the reference inherits all of this vagueness.
+
+This vignette shows the strategy the package follows to put each label in
+context. It is a working demonstration. The design is set out in
+`inst/ADRs/cell-ontology-context.md`, whose open questions are not yet
+settled, so the interface may change.
+
+The strategy has three parts:
+
+1. **Anchor every label** to one term of the Cell Ontology. This is the base
+   step, and the anchor term is always kept.
+2. **Read the context of the anchor term** from the ontologies: its
+   ancestors and descendants, the genes it is said to express or lack, the
+   biological processes it takes part in, and the anatomy it belongs to.
+3. **Refine a call below the anchor term**, using the descendants that
+   could occur in the tissue at hand. This step is optional and not yet
+   implemented.
+
+## Terms used below
+
+- **CL**, the Cell Ontology: a hierarchy of cell types in which each term
+  has an identifier and a definition.
+- **CURIE**: a compact identifier such as `CL:0000625`. The prefix names
+  the ontology and the digits name the term.
+- **Anchor term**: the CL term chosen to stand for a reference label.
+- **UBERON**: the anatomy ontology. Tissues are given as UBERON CURIEs. The
+  breast example uses `UBERON:0001911`, "mammary gland".
+- **PR**, the Protein Ontology. CL names marker proteins by their PR terms,
+  and the package maps PR terms to gene symbols.
+- **GO**, the Gene Ontology. CL also names biological processes a cell type
+  takes part in, and protein complexes it carries, by their GO terms.
+- **ComplexPortal**: a curated catalogue of protein complexes and their
+  subunits. It is used to turn a GO complex cited by CL into genes.
+- **Asserted** relations are written in the ontology. **Entailed**
+  relations follow from them by reasoning. For example, CL asserts that a
+  CD8-positive T cell has the CD8 co-receptor complex on its membrane. That
+  it therefore has CD8A and CD8B is entailed, through PR's statement of
+  what the complex is made of.
+- **Panel**: the genes the spatial platform measures, here the 313 genes of
+  the 10x Xenium HER2+ breast cancer section.
+
+# 2. The references the package knows
+
+`listReferences()` returns the catalogue of references the package has been
+used with. It records each reference's source, tissue, label column and
+number of types. It also says whether an anchor table is shipped, and
+which function, if any, fetches the data.
+
+```{r refs}
+refs <- listReferences()
+refs[, c("name", "citation", "tissue", "n_types", "anchors", "getter")]
+```
+
+The catalogue describes references and does not hold them. A reference
+itself is a plain `SummarizedExperiment`, with no class of the package's own:
+
+- one `counts` assay, genes by cells;
+- the cell-type label of each cell in a `colData` column, whose name is
+  kept in `metadata(ref)$labelCol`;
+- its provenance in `metadata(ref)$journey`.
+
+`cellTypeReference()` builds one from a count matrix and labels, and
+`seuratToReference()` builds one from a Seurat object. The real references
+are large (the xenpanc download is 262 MB), so a toy with three of Wu's
+labels shows the shape here. Its counts are made up.
+
+```{r toy-reference}
+counts <- matrix(c(9, 0, 1, 8, 1, 0, 0, 7, 2, 1, 6, 1, 0, 1, 9, 1, 0, 8),
+                 nrow = 3,
+                 dimnames = list(c("CD8A", "MS4A1", "ESR1"), paste0("cell", 1:6)))
+toy <- cellTypeReference(counts,
+                         labels = rep(c("T cells CD8+", "B cells Naive",
+                                        "Mature Luminal"), each = 2),
+                         source = "toy, for illustration")
+class(toy)
+toy
+table(toy$cell_type)
+```
+
+The real one is made the same way, but not run here:
+
+```{r real-reference, eval = FALSE}
+ref <- seuratToReference(xenpancReference(), labelCol = "CellType1",
+                         drop_types = "Endocrine")
+class(ref)   # "SummarizedExperiment"
+```
+
+An anchor table is matched to a reference by its labels, which are the
+values of the reference's label column (`label_column` in the
+catalogue). For now the functions below take the anchor table's name, not
+the reference object. Where the anchors should live on the object is one
+of the ADR's open questions; the proposal is `metadata(ref)`.
+
+Only `wu_minor`, the 29
+`celltype_minor` labels of the Wu et al. (2021) breast cancer atlas, has an
+anchor table so far. It is the reference used for the examples here.
+
+# 3. Anchoring a reference's labels
+
+`referenceCellTypes()` reads the anchor table and adds each anchor term's
+CL label, looked up in the CL release on hand.
+
+```{r anchors}
+anchors <- referenceCellTypes("wu_minor")
+anchors[, c("label", "curie", "cl_label", "kind", "neoplastic")]
+```
+
+The anchors are tentative. Mapping labels is left to a person, and a review
+app is planned to help with it. Each anchor is one of three kinds:
+
+1. **Exact or near-exact.** "T cells CD8+" is CD8-positive, alpha-beta T
+   cell.
+2. **Coarser than the label.** CL has no term for an "iCAF-like" or
+   "myCAF-like" fibroblast of the breast, so both labels are anchored to
+   "fibroblast of mammary gland". The label says more than the anchor
+   does.
+3. **Neoplastic, anchored to the normal lineage.** "Cancer Her2 SC" is
+   anchored to "mammary gland epithelial cell" and flagged as neoplastic.
+   CL describes normal cells. Tumour cells are to get a term from a
+   separate neoplastic ontology, NCIt or MONDO, which are still under
+   evaluation.
+
+```{r kinds}
+table(kind = anchors$kind, neoplastic = anchors$neoplastic)
+```
+
+Several labels can share an anchor term. The anchor table keeps every
+label, so a coarser anchor loses nothing the reference said.
+
+```{r shared}
+shared <- split(anchors$label, anchors$cl_label)
+shared[lengths(shared) > 1]
+```
+
+# 4. The context of one cell type
+
+`cellTypeContext()` gathers everything the ontologies say about one label's
+anchor term. Give it the panel, and it marks which marker genes the platform
+can see. Give it the tissue, and it marks which descendants could occur
+there.
+
+```{r context}
+panel <- readLines(system.file("extdata", "panels", "her2_xenium_breast.txt",
+                               package = "spatialDataJourneys"))
+ctx <- cellTypeContext("wu_minor", "T cells CD8+", panel = panel,
+                       tissue = "UBERON:0001911")
+ctx
+```
+
+The result is a list of six tables: `anchor`, `markers`, `ancestors`,
+`descendants`, `go` and `anatomy`.
+
+## Markers
+
+```{r markers}
+m <- ctx$markers
+m[, c("symbol", "direction", "relation", "source", "cited_on_label",
+      "distance", "on_panel")]
+```
+
+Each row is one gene. Reading across:
+
+- `direction`: whether CL says the type has the marker or lacks it.
+- `source`: where the gene came from.
+  - `PR` when CL names the protein, or a complex PR breaks into proteins.
+  - `ComplexPortal` when CL names a GO complex that ComplexPortal
+    catalogues.
+  - `GO` when the complex resolves only through GO annotations.
+- `cited_on_label` and `distance`: the CL term that carries the relation,
+  and how many steps above the anchor it sits.
+  - A marker is inherited from every ancestor. CD8A and CD8B are cited on
+    the anchor itself (distance 0).
+  - The CD3 subunits and TRAC come from the T cell receptor complex, cited
+    two steps up on "alpha-beta T cell".
+- Only the most specific complex cited along the way is kept, so the
+  general "T cell receptor complex" does not also add every T cell
+  receptor chain.
+- Negative markers come only from PR. A protein complex can be absent while
+  its subunits are expressed, so a negative relation to a complex says
+  nothing about the RNA.
+
+Ask for the anchor's own relations only with `clMarkers(inherit = FALSE)`:
+
+```{r own}
+clMarkers("CL:0000625", panel = panel, inherit = FALSE)[,
+    c("symbol", "direction", "source", "on_panel")]
+```
+
+## Ancestors
+
+```{r ancestors}
+ctx$ancestors
+```
+
+`ref_labels` lists the reference's labels anchored at each ancestor.
+Here "Cycling T-cells" is anchored at "T cell", a coarser term above "T
+cells CD8+". The two labels are nested in the ontology even though the
+reference lists them side by side. Calls that disagree between such labels
+disagree less than the label names suggest.
+
+## Descendants and candidate refinements
+
+```{r descendants}
+d <- ctx$descendants
+d[, c("label", "distance", "part_of", "in_tissue")]
+```
+
+The descendants are the finer types a call could be refined to.
+`in_tissue` sorts them for the tissue given:
+
+- `TRUE`: CL places the type in the tissue.
+- `FALSE`: CL places it elsewhere only, as with the lung resident memory
+  CD8 T cell.
+- `NA`: CL ties it to no anatomy beyond what the anchor already has. Most
+  immune types are `NA`, since every T cell is part of the immune system
+  and nothing narrower.
+
+Candidate refinements are the rows that are `TRUE` or `NA`. For an
+epithelial anchor most descendants are `TRUE`:
+
+```{r epithelial}
+e <- clDescendants("CL:0002327", max_depth = 1, tissue = "UBERON:0001911")
+e[, c("label", "in_tissue")]
+```
+
+## GO processes and anatomy
+
+```{r go}
+ctx$go[, c("relation", "target_label", "cited_on_label", "distance",
+           "in_markers")]
+ctx$anatomy[, c("relation", "target_label", "cited_on_label", "distance")]
+```
+
+These relations describe what the cell type does and where it lives. They
+are context for a reviewer, not evidence about a single cell.
+`in_markers` is `TRUE` for a GO complex already turned into marker genes
+above.
+
+# 5. How far the ontologies reach on a panel
+
+Run over every anchor of the reference, the marker tables show where the
+ontology supplies evidence the panel can see:
+
+```{r coverage}
+cover <- function(curie) {
+    m <- clMarkers(curie, panel = panel)
+    m <- m[m$on_panel, ]
+    data.frame(positive = paste(unique(m$symbol[m$direction == "positive"]),
+                                collapse = " "),
+               negative = paste(unique(m$symbol[m$direction == "negative"]),
+                                collapse = " "))
+}
+u <- unique(anchors[, c("curie", "cl_label")])
+cov <- cbind(anchor = u$cl_label, do.call(rbind, lapply(u$curie, cover)))
+cov$labels <- as.integer(table(anchors$curie)[u$curie])
+cov[order(cov$positive == "" & cov$negative == ""), ]
+```
+
+CL's marker relations are mostly immune. Lymphocytes get their defining
+markers, and "luminal hormone-sensing cell" gets ESR1. The stromal,
+endothelial, epithelial and most myeloid anchors get nothing, although they
+cover most of the reference's labels. The ontologies supply vocabulary and
+hierarchy. Marker evidence for these types will have to come from a
+resource outside them, still to be chosen (question 8 of the ADR).
+
+# 6. What is fixed and what is open
+
+Fixed by decision:
+
+- The anchor term is always kept, and refinement is optional.
+- Markers are resolved through PR where possible, and GO complexes through
+  ComplexPortal where it has them, GO otherwise.
+- Neoplastic labels are flagged, from pathology or from the reference.
+
+Open (see the ADR):
+
+- where the anchor table lives on a fitted reference;
+- how reviews are recorded;
+- which neoplastic ontology to use;
+- what evidence a refinement needs;
+- which external marker resource to use.
+
+# 7. Releases
+
+The marker table is built once by `inst/scripts/ontology/build_cl_markers.R`
+and shipped with the package. Its releases travel with every marker table:
+
+```{r releases}
+attr(ctx$markers, "releases")
+```
+
+Two kinds of lookup are mixed in this vignette:
+
+- **Live queries.** Labels, definitions, ancestors, descendants,
+  `in_tissue`, and the GO and anatomy tables are computed at each call by
+  SQL against `cl.db`, the semantic SQL build of CL. ontoProc2 supplies
+  the file (`semsql_connect("cl")`, downloaded once into its cache) and
+  the package queries it directly with RSQLite.
+- **The precomputed marker table.** Resolving markers to genes needs PR,
+  ComplexPortal and GO annotations as well as CL. Doing that at each call
+  would mean a much larger download and a slower query, so it is done once
+  by `inst/scripts/ontology/build_cl_markers.R` and shipped in the package.
+  Inheritance is still applied live: `clMarkers()` collects the anchor's
+  ancestors from `cl.db` and takes their rows from the table.
+
+The package warns once per session if the CL release in ontoProc2's cache
+differs from the one the marker table was built from.
+
+```{r session}
+sessionInfo()
+```

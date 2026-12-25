@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.7.
+Started 2026-12-10. Version 0.0.8.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -197,8 +197,16 @@ OSN, never in the package.
   above. The toy SummarizedExperiments in `test-reference.R` show the
   scale that suffices. `cachedZarrStore` and the `xenpanc*` getters stay
   in `\dontrun{}`, since each downloads hundreds of MB.
-- No vignette build has been attempted (`vignettes/spatialDataJourneys.Rmd`,
-  all chunks `eval = FALSE`).
+- Vignettes are Quarto (`.qmd`, `VignetteEngine{quarto::html}`).
+  - `spatialDataJourneys.qmd` and `xenpanc.qmd` are `eval = FALSE`
+    throughout.
+  - `ontology.qmd` (started 2026-12-25) runs in full: about 9 s once
+    `cl.db` is cached, evaluated only when ontoProc2 and RSQLite are
+    installed. It shows the strategy on Wu minor and the HER2+ panel:
+    anchors, context, markers with their sources, `in_tissue`, and
+    coverage over all anchors.
+  - Render a vignette against a scratch install (`R CMD INSTALL -l`),
+    outside the repo, so no HTML lands in `vignettes/`.
 - **Multi-reference exploration: `inst/ADRs/multi-reference-design.md`
   (Proposed, under review with Vince).** Several references fitted to one
   section, read as a series of regression models, nested (Wu
