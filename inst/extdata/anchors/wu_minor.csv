@@ -1,0 +1,30 @@
+label,curie,kind,neoplastic,status,note
+B cells Memory,CL:0000787,1,no,tentative,
+B cells Naive,CL:0000788,1,no,tentative,
+CAFs MSC iCAF-like,CL:0002555,2,no,tentative,CL has no CAF term; NCIT:C168534 Cancer-Associated Fibroblast
+CAFs myCAF-like,CL:0002555,2,no,tentative,CL has no CAF term; NCIT:C168534; CL:0000186 myofibroblast is an alternative
+Cancer Basal SC,CL:0002327,3,yes,tentative,normal lineage
+Cancer Cycling,CL:0002327,3,yes,tentative,normal lineage
+Cancer Her2 SC,CL:0002327,3,yes,tentative,normal lineage
+Cancer LumA SC,CL:0002327,3,yes,tentative,normal lineage
+Cancer LumB SC,CL:0002327,3,yes,tentative,normal lineage
+Cycling PVL,CL:4033054,2,no,tentative,CL has no PVL term
+Cycling T-cells,CL:0000084,2,no,tentative,cycling state not in CL
+Cycling_Myeloid,CL:0000766,2,no,tentative,cycling state not in CL
+DCs,CL:0000451,1,no,tentative,
+Endothelial ACKR1,CL:0000115,2,no,tentative,ACKR1 marks venules; CL:0002543 vein endothelial cell is a candidate
+Endothelial CXCL12,CL:0000115,2,no,tentative,CL:1000413 artery endothelial cell is a candidate
+Endothelial Lymphatic LYVE1,CL:0002138,1,no,tentative,
+Endothelial RGS5,CL:0000115,2,no,tentative,
+Luminal Progenitors,CL:0009116,1,no,tentative,
+Macrophage,CL:0000235,1,no,tentative,
+Mature Luminal,CL:4033058,1,no,tentative,
+Monocyte,CL:0000576,1,no,tentative,
+Myoepithelial,CL:0002324,1,no,tentative,
+NK cells,CL:0000623,1,no,tentative,
+NKT cells,CL:0000814,1,no,tentative,
+Plasmablasts,CL:0000980,1,no,tentative,
+PVL Differentiated,CL:0000669,2,no,tentative,pericyte; CL has no PVL term
+PVL Immature,CL:4033054,2,no,tentative,CL has no PVL term
+T cells CD4+,CL:0000624,1,no,tentative,
+T cells CD8+,CL:0000625,1,no,tentative,

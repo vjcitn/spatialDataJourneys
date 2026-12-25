@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.6.
+Started 2026-12-10. Version 0.0.7.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -237,7 +237,21 @@ OSN, never in the package.
     CL markers through `pr.db` (HGNC → `has_gene_template` → gene-level
     PR). HER2+: 56 of 313 genes are CL markers; xenpanc: 80 of 375;
     almost all immune. Results are in the ADR.
-  - 8 open questions; do not implement until they are settled.
+  - 8 open questions. Demonstration functions were approved on
+    2026-12-24; the open questions still govern the final design.
+  - `R/ontology.R` (exported): `referenceCellTypes(ref)` lists a
+    reference's labels with their anchors (shipped: `"wu_minor"`, in
+    `inst/extdata/anchors/`); `cellTypeContext(ref, label, panel, tissue)`
+    returns tables of markers, ancestors, descendants, GO and UBERON
+    relations, built on `clMarkers()`, `clAncestors()` and
+    `clDescendants()`. Hierarchy queries go to `cl.db` (ontoProc2, in
+    Suggests); markers come from `inst/extdata/ontology/cl_markers.rds`,
+    built by `inst/scripts/ontology/build_cl_markers.R` from CL, PR,
+    ComplexPortal and GO. The table stores entailed relations once, on the
+    CL term where they originate: asserted-only edges miss CD8A/CD8B,
+    which CL reaches only through the CD8 co-receptor complex.
+    Inheritance and the most-specific-complex rule apply at query time.
+    The HER2+ panel is `inst/extdata/panels/her2_xenium_breast.txt`.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.
