@@ -469,15 +469,21 @@ validateReference <- function(ref, panel, rctd = rctdParams(),
 
     i <- which(res$configured)[1]
     floor_eff <- max(hard_floor, rctd$ref_n_cells_min)
-    fail <- character(0)
-    if (res$types[i] < nlevels(lab))
-        fail[length(fail) + 1L] <- sprintf(
-            "loses %d of %d cell types", nlevels(lab) - res$types[i],
-            nlevels(lab))
-    if (res$smallest_n[i] < floor_eff)
-        fail[length(fail) + 1L] <- sprintf(
-            "leaves only %d %s cells against a floor of %d",
-            res$smallest_n[i], res$smallest_type[i], floor_eff)
+    fail <- character(2L)
+    if (res$types[i] == 0L) {
+        fail[1L] <- sprintf("removes every reference cell, so all %d cell types are lost",
+                            nlevels(lab))
+    } else {
+        if (res$types[i] < nlevels(lab))
+            fail[1L] <- sprintf(
+                "loses %d of %d cell types", nlevels(lab) - res$types[i],
+                nlevels(lab))
+        if (res$smallest_n[i] < floor_eff)
+            fail[2L] <- sprintf(
+                "leaves the smallest type, %s, with %d cells, below the floor of %d",
+                res$smallest_type[i], res$smallest_n[i], floor_eff)
+    }
+    fail <- fail[nzchar(fail)]
     if (length(fail)) {
         txt <- sprintf(paste0(
             "ref_UMI_min=%g %s. The panel-gene depth here is median %.0f, ",
