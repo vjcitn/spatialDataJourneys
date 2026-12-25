@@ -35,17 +35,72 @@
     .needPkg("DBI", "query the Cell Ontology")
     if (inherits(cl_db, "DBIConnection")) return(list(con = cl_db, own = FALSE))
     .needPkg("RSQLite", "query the Cell Ontology")
-    if (is.null(cl_db)) {
-        .needPkg("ontoProc2", "obtain the Cell Ontology database")
-        sc <- suppressMessages(ontoProc2::semsql_connect(ontology = "cl"))
-        cl_db <- sc@db_path
-        suppressMessages(ontoProc2::disconnect(sc))
-    }
+    if (is.null(cl_db)) cl_db <- .clObtain()
     if (!is.character(cl_db) || length(cl_db) != 1L || !file.exists(cl_db))
         stop("'cl_db' must be NULL, an open DBI connection or the path to a cl.db file")
     con <- DBI::dbConnect(RSQLite::SQLite(), cl_db, flags = RSQLite::SQLITE_RO)
     .clCheckRelease(con)
+    .clFixtureNote(con, cl_db)
     list(con = con, own = TRUE)
+}
+
+#' A small subset of cl.db shipped for tests, examples and CI
+#'
+#' The full semantic SQL \code{cl.db} is about 550 MB, and
+#' \code{ontoProc2::semsql_connect()} downloads it on first use. This
+#' package ships a subset of 0.6 MB: the Wu minor anchors and the CL terms
+#' its tests, examples and vignette use, with all their ancestors and their
+#' descendants to distance 2, under the same table names, so every function
+#' that takes \code{cl_db} accepts it. Within that set it answers as the
+#' full \code{cl.db} of the same release does; for other terms its results
+#' are incomplete, and the functions say so with a message the first time
+#' it is used in a session.
+#'
+#' It is built by \code{inst/scripts/ontology/build_cl_fixture.R} from the
+#' release the shipped marker table was built from.
+#'
+#' @return The path to the subset, an SQLite file.
+#' @examples
+#' f <- clFixture()
+#' file.size(f)
+#' if (requireNamespace("RSQLite", quietly = TRUE)) {
+#'     print(clAncestors("CL:0000625", cl_db = f))
+#' }
+#' @export
+clFixture <- function() {
+    f <- system.file("extdata", "ontology", "cl_fixture.db",
+                     package = "spatialDataJourneys")
+    if (!nzchar(f)) stop("cl_fixture.db is missing from the installed package")
+    f
+}
+
+## Path to the full cl.db through ontoProc2, which downloads it (~550 MB)
+## on first use. Fails with a message that says what to do instead.
+.clObtain <- function() {
+    .needPkg("ontoProc2", "obtain the Cell Ontology database")
+    sc <- tryCatch(suppressMessages(ontoProc2::semsql_connect(ontology = "cl")),
+                   error = function(e) stop(
+        "could not obtain cl.db through ontoProc2::semsql_connect(): ",
+        conditionMessage(e), "\nPass cl_db = the path to a semantic SQL cl.db, ",
+        "or, for demonstration only, the subset shipped with this package: ",
+        "clFixture()", call. = FALSE))
+    on.exit(suppressMessages(ontoProc2::disconnect(sc)))
+    sc@db_path
+}
+
+## A fixture built by inst/scripts/ontology/build_cl_fixture.R carries a
+## marker row. Say so once per file and session, so a subset's results are
+## never taken for the full ontology.
+.clFixtureNote <- function(con, path) {
+    key <- paste0("fixture:", normalizePath(path))
+    if (isTRUE(.ontoEnv[[key]])) return(invisible())
+    .ontoEnv[[key]] <- TRUE
+    v <- DBI::dbGetQuery(con, "SELECT value FROM statements
+                               WHERE subject = 'sdj:fixture'")$value
+    if (length(v))
+        message("Using a cl.db subset, not the full Cell Ontology: ", v[1],
+                ". Results for other terms are incomplete.")
+    invisible()
 }
 
 ## Warn, once per session, when cl.db is not the release the marker table
@@ -123,6 +178,7 @@
 #'   \code{ontoProc2::semsql_connect(ontology = "cl")} (downloaded on first
 #'   use and, by ontoProc2's default, refreshed when stale), the path to a
 #'   semantic SQL \code{cl.db}, or an open DBI connection to one.
+#'   \code{\link{clFixture}()} is a small subset shipped with the package.
 #'
 #' @return A \code{data.frame} with \code{curie}, \code{label} and
 #'   \code{distance}, the number of subclass steps from \code{curie}

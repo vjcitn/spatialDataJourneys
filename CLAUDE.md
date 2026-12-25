@@ -121,8 +121,10 @@ Started 2026-12-10. Version 0.0.9.
 ## State of the code
 
 All files parse and all definitions load. On 2026-12-25, `devtools::test()`
-ran 145 expectations and all passed: `test-params.R` 42, `test-ontology.R`
-40, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16.
+ran 151 expectations and all passed: `test-ontology.R` 46, `test-params.R`
+42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16. With
+`SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
+on it (66).
 
 The SummarizedExperiment-dependent functions, first written in a sandbox
 without Bioconductor, now run: `test-reference.R` exercises them, and the
@@ -282,6 +284,19 @@ OSN, never in the package.
     which CL reaches only through the CD8 co-receptor complex.
     Inheritance and the most-specific-complex rule apply at query time.
     The HER2+ panel is `inst/extdata/panels/her2_xenium_breast.txt`.
+  - **No 550 MB download in tests, examples or CI.** `clFixture()` returns
+    `inst/extdata/ontology/cl_fixture.db` (0.6 MB), a `cl.db` subset built by
+    `inst/scripts/ontology/build_cl_fixture.R ... seeds`: the Wu minor
+    anchors and the CL terms the tests, examples and vignette use, with all
+    their ancestors and their descendants to distance 2, under cl.db's own
+    table names. On those terms every function answered identically to the
+    full CL 2026-06-08 (checked 2026-12-25). For other terms its results are
+    incomplete, so it carries an `sdj:fixture` row and the package says so
+    once per session. Rebuild it whenever the marker table moves to a new CL
+    release, or when the tests, examples or vignette use a new term. `pr.db`
+    needs no subset: only `build_cl_markers.R` reads it. Not yet done:
+    examples and the vignette still use the full `cl.db`, and there is no
+    CI workflow.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.

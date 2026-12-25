@@ -29,7 +29,8 @@ descendants as candidate refinements (see \code{\link{clDescendants}}).}
 \item{cl_db}{\code{NULL} to obtain \code{cl.db} through
 \code{ontoProc2::semsql_connect(ontology = "cl")} (downloaded on first
 use and, by ontoProc2's default, refreshed when stale), the path to a
-semantic SQL \code{cl.db}, or an open DBI connection to one.}
+semantic SQL \code{cl.db}, or an open DBI connection to one.
+\code{\link{clFixture}()} is a small subset shipped with the package.}
 }
 \value{
 A list of class \code{sdjCellTypeContext} with \code{data.frame}
