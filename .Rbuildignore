@@ -9,5 +9,6 @@
 ^vignettes/xenpanc\.html$
 ^vignettes/xenpanc\.R$
 ^vignettes/spatialDataJourneys_files$
+^vignettes/.quarto$
 ^upd$
 __pycache__
