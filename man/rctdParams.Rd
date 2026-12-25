@@ -57,3 +57,9 @@ None of these parameters makes the fit deterministic: RCTD samples
 cells at random to choose \code{sigma}. Set a seed before calling
 \code{\link{rctdSplitTiled}} to reproduce a result; see its Details.
 }
+\examples{
+p <- rctdParams()
+p
+## a starred line differs from the default
+rctdParams(ref_UMI_min = 10)
+}

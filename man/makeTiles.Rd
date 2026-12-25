@@ -19,3 +19,11 @@ A named list of integer index vectors into the rows of
 \description{
 Apply a tile specification to coordinates
 }
+\examples{
+set.seed(1)
+xy <- cbind(x = runif(500, 0, 100), y = runif(500, 0, 100))
+tiles <- makeTiles(xy, tileGrid(2, 2))
+lengths(tiles)
+## row indices of xy: every cell is in exactly one tile
+identical(sort(unlist(tiles, use.names = FALSE)), seq_len(nrow(xy)))
+}

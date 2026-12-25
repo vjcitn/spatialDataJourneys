@@ -24,6 +24,15 @@ print.sdjTileSpec <- function(x, ...) {
 #'   sparse stroma; \code{"area"} makes tiles of equal extent, which keeps
 #'   spatial neighbourhoods uniform but lets cell counts vary several-fold.
 #' @return A tile specification for \code{\link{makeTiles}}.
+#' @examples
+#' set.seed(1)
+#' ## cells dense at small x, sparse at large x
+#' xy <- cbind(x = rexp(500, 1 / 20), y = runif(500, 0, 100))
+#' tileGrid(3, 2)
+#' ## equal cell counts per tile
+#' lengths(makeTiles(xy, tileGrid(3, 2)))
+#' ## equal areas: counts follow the density
+#' lengths(makeTiles(xy, tileGrid(3, 2, balance = "area")))
 #' @export
 tileGrid <- function(nx = 6L, ny = 4L, balance = c("cells", "area")) {
     .mkSpec("grid", nx = as.integer(nx), ny = as.integer(ny),
@@ -35,6 +44,13 @@ tileGrid <- function(nx = 6L, ny = 4L, balance = c("cells", "area")) {
 #' @param width,height tile size in the units of the coordinates, which
 #'   for an unmodified Xenium store is microns.
 #' @return A tile specification for \code{\link{makeTiles}}.
+#' @examples
+#' set.seed(1)
+#' xy <- cbind(x = runif(500, 0, 100), y = runif(500, 0, 100))
+#' spec <- tileSize(50)
+#' spec
+#' ## four 50 x 50 squares
+#' lengths(makeTiles(xy, spec))
 #' @export
 tileSize <- function(width, height = width) {
     .mkSpec("size", width = width, height = height)
@@ -46,6 +62,11 @@ tileSize <- function(width, height = width) {
 #'   tile. Useful when tiles should follow annotated regions rather than
 #'   geometry.
 #' @return A tile specification for \code{\link{makeTiles}}.
+#' @examples
+#' set.seed(1)
+#' xy <- cbind(x = runif(500, 0, 100), y = runif(500, 0, 100))
+#' region <- ifelse(xy[, "x"] < 30, "tumour", "stroma")
+#' lengths(makeTiles(xy, tilePartition(region)))
 #' @export
 tilePartition <- function(f) .mkSpec("partition", f = f)
 
@@ -56,6 +77,13 @@ tilePartition <- function(f) .mkSpec("partition", f = f)
 #'   \code{\link{tileSize}} or \code{\link{tilePartition}}.
 #' @return A named list of integer index vectors into the rows of
 #'   \code{coords}. Empty tiles are dropped.
+#' @examples
+#' set.seed(1)
+#' xy <- cbind(x = runif(500, 0, 100), y = runif(500, 0, 100))
+#' tiles <- makeTiles(xy, tileGrid(2, 2))
+#' lengths(tiles)
+#' ## row indices of xy: every cell is in exactly one tile
+#' identical(sort(unlist(tiles, use.names = FALSE)), seq_len(nrow(xy)))
 #' @export
 makeTiles <- function(coords, spec) {
     if (!inherits(spec, "sdjTileSpec"))

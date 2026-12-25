@@ -61,3 +61,26 @@ per-feature counts, background is decoding noise distributed evenly
 across codewords. When the probe class runs much higher, background is
 non-specific binding to tissue, which is a different and worse problem.
 }
+\examples{
+if (requireNamespace("dplyr", quietly = TRUE)) {
+    set.seed(1)
+    ## a toy transcript table: 20 genes, GENE20 farthest from nuclei,
+    ## GENE1 at background level, and three negative controls
+    feats <- c(paste0("GENE", 1:20), "NegControlProbe_1",
+               "NegControlProbe_2", "NegControlCodeword_1")
+    n <- c(20, rep(500, 19), 20, 25, 18)
+    nd <- c(seq(1, 10, length.out = 20), 15, 15, 15)
+    f <- rep(feats, n)
+    tx <- data.frame(
+        feature_name = f,
+        qv = sample(c(10, 30, 40), length(f), replace = TRUE,
+                    prob = c(0.1, 0.45, 0.45)),
+        cell_id = ifelse(runif(length(f)) < 0.9, "cell_1", "UNASSIGNED"),
+        overlaps_nucleus = rbinom(length(f), 1, 0.5),
+        nucleus_distance = rexp(length(f), 1 / rep(nd, n)))
+    q <- panelQC(tx)
+    print(head(q))
+    print(q[nzchar(q$flags), c("feature", "n", "mean_nd", "flags")])
+    print(S4Vectors::metadata(q)$control_classes)
+}
+}

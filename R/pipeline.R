@@ -257,6 +257,36 @@
 #'   one that surfaces in seconds.
 #' @param verbose report progress and resident memory per tile.
 #' @return An object of the class of \code{x}; see Details.
+#' @examples
+#' ## A complete fit on simulated data takes about 20 s, so it is not run
+#' ## by R CMD check. inst/scripts/make-toy-fit.R saves the same fit for the
+#' ## examples of cellTypeQC() and purificationAudit().
+#' \donttest{
+#' if (requireNamespace("spacexr", quietly = TRUE) &&
+#'     requireNamespace("SPLIT", quietly = TRUE)) {
+#'     set.seed(1)                         # RCTD samples cells to choose sigma
+#'     types <- c("A", "B", "C")
+#'     prof <- matrix(0.5, 60, 3, dimnames = list(paste0("g", 1:60), types))
+#'     for (k in 1:3) prof[(k - 1) * 20 + 1:20, k] <- 8
+#'     lab <- rep(types, each = 40)
+#'     ref <- cellTypeReference(
+#'         matrix(rpois(60 * 120, prof[, lab]), 60,
+#'                dimnames = list(rownames(prof), paste0("r", 1:120))),
+#'         lab, source = "toy")
+#'     truth <- sample(types, 300, replace = TRUE)
+#'     x <- SingleCellExperiment::SingleCellExperiment(
+#'         list(counts = matrix(rpois(60 * 300, prof[, truth]), 60,
+#'                              dimnames = list(rownames(prof), paste0("c", 1:300)))),
+#'         reducedDims = list(spatial = cbind(x = runif(300, 0, 100),
+#'                                            y = runif(300, 0, 100))))
+#'     fit <- rctdSplitTiled(x, ref, tiles = tileGrid(1, 1),
+#'                           rctd = rctdParams(ref_UMI_min = 0, max_cores = 1),
+#'                           cache = tileCache(file.path(tempdir(), "toy_cache")))
+#'     print(table(truth = truth[match(colnames(fit), colnames(x))],
+#'                 call = fit$first_type))
+#'     print(journey(fit))
+#' }
+#' }
 #' @export
 rctdSplitTiled <- function(x, reference,
                            tiles = tileGrid(6L, 4L),

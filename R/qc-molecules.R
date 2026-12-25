@@ -45,6 +45,28 @@
 #'   \code{in_nuc}, \code{mean_nd}, \code{assign_rate}, \code{is_control},
 #'   \code{class} and \code{flags}. \code{metadata()} carries the
 #'   per-control-class summary and the thresholds used.
+#' @examples
+#' if (requireNamespace("dplyr", quietly = TRUE)) {
+#'     set.seed(1)
+#'     ## a toy transcript table: 20 genes, GENE20 farthest from nuclei,
+#'     ## GENE1 at background level, and three negative controls
+#'     feats <- c(paste0("GENE", 1:20), "NegControlProbe_1",
+#'                "NegControlProbe_2", "NegControlCodeword_1")
+#'     n <- c(20, rep(500, 19), 20, 25, 18)
+#'     nd <- c(seq(1, 10, length.out = 20), 15, 15, 15)
+#'     f <- rep(feats, n)
+#'     tx <- data.frame(
+#'         feature_name = f,
+#'         qv = sample(c(10, 30, 40), length(f), replace = TRUE,
+#'                     prob = c(0.1, 0.45, 0.45)),
+#'         cell_id = ifelse(runif(length(f)) < 0.9, "cell_1", "UNASSIGNED"),
+#'         overlaps_nucleus = rbinom(length(f), 1, 0.5),
+#'         nucleus_distance = rexp(length(f), 1 / rep(nd, n)))
+#'     q <- panelQC(tx)
+#'     print(head(q))
+#'     print(q[nzchar(q$flags), c("feature", "n", "mean_nd", "flags")])
+#'     print(S4Vectors::metadata(q)$control_classes)
+#' }
 #' @export
 panelQC <- function(points, qv_min = 20, unassigned = "UNASSIGNED",
                     control_pattern =
@@ -157,6 +179,21 @@ panelQC <- function(points, qv_min = 20, unassigned = "UNASSIGNED",
 #' @return A \code{DataFrame}, one row per gene, with \code{enrichment},
 #'   \code{log2_enrichment} and \code{mean_nd}. \code{metadata()} carries
 #'   \code{rho}, the association being tested, and the group sizes.
+#' @examples
+#' set.seed(1)
+#' ng <- 30; nc <- 200
+#' genes <- paste0("g", 1:ng)
+#' nd <- seq(1, 30, length.out = ng)       # mean distance to nucleus per gene
+#' m <- matrix(rpois(ng * nc, 5), ng, dimnames = list(genes, paste0("c", 1:nc)))
+#' ## 40 masks that pick up ambient counts, more of the poorly localised genes
+#' suspect <- seq_len(nc) <= 40
+#' m[, suspect] <- m[, suspect] + rpois(ng * 40, rep(nd / 5, 40))
+#' x <- SummarizedExperiment::SummarizedExperiment(list(counts = m))
+#' e <- ambientGradedEnrichment(x, suspect,
+#'                              localization = data.frame(feature = genes,
+#'                                                        mean_nd = nd))
+#' S4Vectors::metadata(e)[c("rho", "interpretation")]
+#' head(e)
 #' @export
 ambientGradedEnrichment <- function(x, cells, localization,
                                     reference_cells = NULL,

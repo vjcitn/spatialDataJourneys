@@ -54,3 +54,18 @@ Only \pkg{SeuratObject} is needed, not \pkg{Seurat}, even when the
 object holds an \code{SCTAssay} (a class defined in \pkg{Seurat}): the
 layers are read from the named assay alone.
 }
+\examples{
+if (requireNamespace("SeuratObject", quietly = TRUE)) {
+    set.seed(1)
+    m <- matrix(rpois(600, 3), 30, 20,
+                dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
+    so <- SeuratObject::CreateSeuratObject(
+        counts = methods::as(m, "dgCMatrix"),
+        meta.data = data.frame(cell_type = rep(c("A", "B"), each = 10),
+                               row.names = colnames(m)))
+    ref <- seuratToReference(so, labelCol = "cell_type")
+    print(ref)
+    ## how the counts were found, and their fidelity to nCount_RNA
+    print(journey(ref)$detail)
+}
+}

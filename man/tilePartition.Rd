@@ -17,3 +17,9 @@ A tile specification for \code{\link{makeTiles}}.
 \description{
 Tile a section by a supplied partition
 }
+\examples{
+set.seed(1)
+xy <- cbind(x = runif(500, 0, 100), y = runif(500, 0, 100))
+region <- ifelse(xy[, "x"] < 30, "tumour", "stroma")
+lengths(makeTiles(xy, tilePartition(region)))
+}

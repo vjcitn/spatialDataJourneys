@@ -37,3 +37,16 @@ calls carry little information, and the fit gives no warning. Types that
 rank lowest here are the ones whose downstream abundances should not be
 interpreted.
 }
+\examples{
+set.seed(1)
+prof <- matrix(0.5, 30, 3, dimnames = list(paste0("g", 1:30), c("A", "B", "C")))
+prof[1:10, "A"] <- 8; prof[11:20, "B"] <- 8; prof[21:30, "C"] <- 8
+lab <- rep(c("A", "B", "C"), each = 30)
+m <- matrix(rpois(30 * 90, prof[, lab]), 30,
+            dimnames = list(rownames(prof), paste0("c", 1:90)))
+ref <- cellTypeReference(m, lab, source = "toy")
+## the panel measures all markers of A and B, two of C's
+a <- auditPanelCoverage(ref, panel = paste0("g", 1:22))
+a                                       # C, the least supported, first
+S4Vectors::metadata(a)$shared
+}

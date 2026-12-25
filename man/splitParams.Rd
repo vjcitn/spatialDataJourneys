@@ -57,3 +57,10 @@ SPLIT's warning, and only that warning, is muffled. If any does, the
 package warns with the count and largest deviation, and SPLIT's own
 warning is let through as well. The count is recorded in the journey.
 }
+\examples{
+splitParams()
+## purify uncertain doublets too
+splitParams(cell_classes = c("singlet", "doublet_certain", "doublet_uncertain"))
+## a misspelt class is an error, not a silently unpurified group
+try(splitParams(cell_classes = "singlets"))
+}

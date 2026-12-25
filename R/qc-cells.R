@@ -27,6 +27,18 @@
 #'   of specific genes ascending, so the least supported types are first.
 #'   \code{metadata()} records the panel overlap and the genes absent from
 #'   the reference.
+#' @examples
+#' set.seed(1)
+#' prof <- matrix(0.5, 30, 3, dimnames = list(paste0("g", 1:30), c("A", "B", "C")))
+#' prof[1:10, "A"] <- 8; prof[11:20, "B"] <- 8; prof[21:30, "C"] <- 8
+#' lab <- rep(c("A", "B", "C"), each = 30)
+#' m <- matrix(rpois(30 * 90, prof[, lab]), 30,
+#'             dimnames = list(rownames(prof), paste0("c", 1:90)))
+#' ref <- cellTypeReference(m, lab, source = "toy")
+#' ## the panel measures all markers of A and B, two of C's
+#' a <- auditPanelCoverage(ref, panel = paste0("g", 1:22))
+#' a                                       # C, the least supported, first
+#' S4Vectors::metadata(a)$shared
 #' @export
 auditPanelCoverage <- function(reference, panel, specificity_fold = 3,
                                detect_frac = 0.1) {
@@ -86,6 +98,20 @@ auditPanelCoverage <- function(reference, panel, specificity_fold = 3,
 #'   its share of the marker's counts, and the fold over the runner-up.
 #'   \code{metadata()} carries \code{composition}, \code{spot_class} counts
 #'   and, when \code{by} is given, the per-group composition.
+#' @examples
+#' ## a small fit shipped with the package: 3 simulated types, 300 cells;
+#' ## inst/scripts/make-toy-fit.R made it with rctdSplitTiled()
+#' toy <- readRDS(system.file("extdata", "toy", "toy_fit.rds",
+#'                            package = "spatialDataJourneys"))
+#' fit <- toy$section
+#' ## in the simulation g1-g20 mark A, g21-g40 B and g41-g60 C
+#' side <- ifelse(SingleCellExperiment::reducedDim(fit, "spatial")[, 1] < 50,
+#'                "left", "right")
+#' q <- cellTypeQC(fit, markers = list(A = c("g1", "g2"), B = "g21", C = "g41"),
+#'                 by = side)
+#' q
+#' S4Vectors::metadata(q)$composition
+#' S4Vectors::metadata(q)$by_group
 #' @export
 cellTypeQC <- function(x, markers = NULL, by = NULL, assay = NULL) {
     .assertRctdSplit(x)
@@ -162,6 +188,15 @@ cellTypeQC <- function(x, markers = NULL, by = NULL, assay = NULL) {
 #'   \code{retained_in_own_type}, and the worst contaminated other type
 #'   before and after. \code{metadata()} carries the overall retention and
 #'   a tabulation of \code{retained_in_own_type}.
+#' @examples
+#' ## a small fit shipped with the package: 3 simulated types, 300 cells;
+#' ## inst/scripts/make-toy-fit.R made it with rctdSplitTiled()
+#' toy <- readRDS(system.file("extdata", "toy", "toy_fit.rds",
+#'                            package = "spatialDataJourneys"))
+#' a <- purificationAudit(toy$section, toy$reference, min_cells = 20)
+#' head(a)
+#' S4Vectors::metadata(a)[c("cells_purified", "overall_retention",
+#'                          "retained_in_own_type_bins")]
 #' @export
 purificationAudit <- function(x, reference, genes = NULL, min_cells = 50L) {
     .assertRctdSplit(x, need_purified = TRUE)

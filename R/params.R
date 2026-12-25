@@ -60,6 +60,11 @@ print.sdjParams <- function(x, ...) {
 #'   platforms want.
 #' @param max_cores workers per tile.
 #' @return An \code{sdjParams} list.
+#' @examples
+#' p <- rctdParams()
+#' p
+#' ## a starred line differs from the default
+#' rctdParams(ref_UMI_min = 10)
 #' @export
 rctdParams <- function(UMI_min = NULL, UMI_min_sigma = NULL,
                        ref_UMI_min = 25, ref_n_cells_min = 10L,
@@ -109,6 +114,12 @@ rctdParams <- function(UMI_min = NULL, UMI_min_sigma = NULL,
 #' @param belonging_threshold passed through when non-\code{NULL}.
 #' @param extra further arguments for \code{rctd_free_purify}, as a list.
 #' @return An \code{sdjParams} list.
+#' @examples
+#' splitParams()
+#' ## purify uncertain doublets too
+#' splitParams(cell_classes = c("singlet", "doublet_certain", "doublet_uncertain"))
+#' ## a misspelt class is an error, not a silently unpurified group
+#' try(splitParams(cell_classes = "singlets"))
 #' @export
 splitParams <- function(run = TRUE, remove_residual_contamination = TRUE,
                         cell_classes = c("singlet", "doublet_certain"),
@@ -153,6 +164,11 @@ splitParams <- function(run = TRUE, remove_residual_contamination = TRUE,
 #' @param dir directory for caches and per-tile results.
 #' @param resume reuse tiles already on disk.
 #' @return An \code{sdjParams} list.
+#' @examples
+#' cache <- tileCache(file.path(tempdir(), "sdj_cache"))
+#' cache
+#' ## pass it as rctdSplitTiled(..., cache = cache); resume = FALSE refits
+#' tileCache(file.path(tempdir(), "sdj_cache"), resume = FALSE)
 #' @export
 tileCache <- function(dir = "sdj_cache", resume = TRUE) {
     v <- list(dir = dir, resume = resume)

@@ -48,3 +48,16 @@ when applied to the former -- and the resulting "need a minimum of N
 cells for each cell type" error surfaces only when the first tile is
 fitted, which can be twenty minutes into a run.
 }
+\examples{
+set.seed(1)
+m <- matrix(rpois(40 * 200, 2), 40, 200,
+            dimnames = list(paste0("g", 1:40), paste0("c", 1:200)))
+ref <- cellTypeReference(m, rep(paste0("T", 1:4), length.out = 200),
+                         source = "toy")
+panel <- rownames(m)[1:6]               # a panel of 6 of the 40 genes
+## a depth floor suited to all 40 genes leaves no cells on 6
+res <- validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 25),
+                         error = FALSE)
+## a floor read off the table passes
+validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 5))
+}

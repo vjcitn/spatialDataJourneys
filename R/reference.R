@@ -38,6 +38,7 @@
 #'   object, \code{\link{validateReference}} to check the reference against
 #'   a panel before committing to a long fit.
 #' @examples
+#' set.seed(1)
 #' m <- matrix(rpois(60, 3), 10, 6,
 #'             dimnames = list(paste0("g", 1:10), paste0("c", 1:6)))
 #' ref <- cellTypeReference(m, rep(c("A", "B"), each = 3), source = "toy")
@@ -128,6 +129,20 @@ cellTypeReference <- function(counts, labels, source,
 #' @return A reference as built by \code{\link{cellTypeReference}}, with a
 #'   \code{fidelity} entry in its journey: the median ratio of recovered
 #'   per-cell totals to \code{nCount_RNA}, which should be near 1.
+#' @examples
+#' if (requireNamespace("SeuratObject", quietly = TRUE)) {
+#'     set.seed(1)
+#'     m <- matrix(rpois(600, 3), 30, 20,
+#'                 dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
+#'     so <- SeuratObject::CreateSeuratObject(
+#'         counts = methods::as(m, "dgCMatrix"),
+#'         meta.data = data.frame(cell_type = rep(c("A", "B"), each = 10),
+#'                                row.names = colnames(m)))
+#'     ref <- seuratToReference(so, labelCol = "cell_type")
+#'     print(ref)
+#'     ## how the counts were found, and their fidelity to nCount_RNA
+#'     print(journey(ref)$detail)
+#' }
 #' @export
 seuratToReference <- function(x, labelCol, drop_types = character(),
                               notes = character(), assay = "RNA",
@@ -229,6 +244,18 @@ seuratToReference <- function(x, labelCol, drop_types = character(),
 #'   \code{"genes_x_types"}.
 #' @return A numeric matrix in the requested orientation, rows summing to 1
 #'   when \code{orientation = "types_x_genes"}.
+#' @examples
+#' set.seed(1)
+#' m <- matrix(rpois(600, 2), 30, 20,
+#'             dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
+#' m[1:5, 1:10] <- m[1:5, 1:10] + 20       # g1-g5 mark type A
+#' ref <- cellTypeReference(m, rep(c("A", "B"), each = 10), source = "toy")
+#' tg <- referenceMeans(ref)               # types x genes, as SPLIT needs
+#' dim(tg)
+#' rowSums(tg)
+#' ## each type's proportions are renormalised over the genes chosen
+#' round(referenceMeans(ref, genes = paste0("g", 1:8),
+#'                      orientation = "genes_x_types"), 3)
 #' @export
 referenceMeans <- function(ref, genes = NULL,
                            orientation = c("types_x_genes", "genes_x_types")) {
@@ -288,6 +315,7 @@ referenceMeans <- function(ref, genes = NULL,
 #'   including the cell-type labels, is an error.
 #' @return \code{ref}, with the components added; see Details.
 #' @examples
+#' set.seed(1)
 #' m <- matrix(rpois(600, 3), 30, 20,
 #'             dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
 #' m[1:5, 1:10] <- m[1:5, 1:10] + 20
@@ -360,7 +388,7 @@ referencePCA <- function(ref, genes = NULL, ntop = 2000L, ncomp = 20L,
         sprintf("%d of %d genes variable, top %d used", sum(v > 0), nrow(m),
                 length(use)),
         sprintf("%d cells with no counts in these genes set NA", sum(!ok)),
-        sprintf("ncomp=%d, PC1-3 %s%% of variance", ncomp,
+        sprintf("ncomp=%d, PC1-%d %s%% of variance", ncomp, min(3L, ncomp),
                 paste(sprintf("%.1f", pv[seq_len(min(3L, ncomp))]),
                       collapse = "/"))))
 }
@@ -391,6 +419,18 @@ referencePCA <- function(ref, genes = NULL, ntop = 2000L, ncomp = 20L,
 #'   warning.
 #' @return Invisibly, a \code{DataFrame} with one row per threshold:
 #'   cells surviving, types surviving, and the smallest type.
+#' @examples
+#' set.seed(1)
+#' m <- matrix(rpois(40 * 200, 2), 40, 200,
+#'             dimnames = list(paste0("g", 1:40), paste0("c", 1:200)))
+#' ref <- cellTypeReference(m, rep(paste0("T", 1:4), length.out = 200),
+#'                          source = "toy")
+#' panel <- rownames(m)[1:6]               # a panel of 6 of the 40 genes
+#' ## a depth floor suited to all 40 genes leaves no cells on 6
+#' res <- validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 25),
+#'                          error = FALSE)
+#' ## a floor read off the table passes
+#' validateReference(ref, panel, rctd = rctdParams(ref_UMI_min = 5))
 #' @export
 validateReference <- function(ref, panel, rctd = rctdParams(),
                               thresholds = c(0, 10, 25, 50, 100),

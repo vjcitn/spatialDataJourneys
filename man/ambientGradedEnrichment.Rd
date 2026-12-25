@@ -56,3 +56,19 @@ removes sequencing-depth differences exactly rather than approximately:
 comparing per-cell means instead will report a depth gradient as
 biology.
 }
+\examples{
+set.seed(1)
+ng <- 30; nc <- 200
+genes <- paste0("g", 1:ng)
+nd <- seq(1, 30, length.out = ng)       # mean distance to nucleus per gene
+m <- matrix(rpois(ng * nc, 5), ng, dimnames = list(genes, paste0("c", 1:nc)))
+## 40 masks that pick up ambient counts, more of the poorly localised genes
+suspect <- seq_len(nc) <= 40
+m[, suspect] <- m[, suspect] + rpois(ng * 40, rep(nd / 5, 40))
+x <- SummarizedExperiment::SummarizedExperiment(list(counts = m))
+e <- ambientGradedEnrichment(x, suspect,
+                             localization = data.frame(feature = genes,
+                                                       mean_nd = nd))
+S4Vectors::metadata(e)[c("rho", "interpretation")]
+head(e)
+}

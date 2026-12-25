@@ -30,3 +30,18 @@ A \code{DataFrame} of marker concordance: dominant called type,
 \description{
 Composition and marker concordance of a fitted section
 }
+\examples{
+## a small fit shipped with the package: 3 simulated types, 300 cells;
+## inst/scripts/make-toy-fit.R made it with rctdSplitTiled()
+toy <- readRDS(system.file("extdata", "toy", "toy_fit.rds",
+                           package = "spatialDataJourneys"))
+fit <- toy$section
+## in the simulation g1-g20 mark A, g21-g40 B and g41-g60 C
+side <- ifelse(SingleCellExperiment::reducedDim(fit, "spatial")[, 1] < 50,
+               "left", "right")
+q <- cellTypeQC(fit, markers = list(A = c("g1", "g2"), B = "g21", C = "g41"),
+                by = side)
+q
+S4Vectors::metadata(q)$composition
+S4Vectors::metadata(q)$by_group
+}

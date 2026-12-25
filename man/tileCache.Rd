@@ -36,3 +36,9 @@ Caches written before 0.0.4 kept the RCTD fit at the top of \code{dir},
 found by name alone. They are not used, and a warning says which
 subdirectory to move them into if they were made from the same inputs.
 }
+\examples{
+cache <- tileCache(file.path(tempdir(), "sdj_cache"))
+cache
+## pass it as rctdSplitTiled(..., cache = cache); resume = FALSE refits
+tileCache(file.path(tempdir(), "sdj_cache"), resume = FALSE)
+}

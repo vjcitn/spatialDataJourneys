@@ -22,8 +22,13 @@ rendering of the decisions that step made. It is stored in
 out with the object.
 }
 \examples{
+set.seed(1)
 m <- matrix(rpois(60, 3), 10, 6,
             dimnames = list(paste0("g", 1:10), paste0("c", 1:6)))
 ref <- cellTypeReference(m, rep(c("A", "B"), each = 3), source = "toy")
-journey(ref)
+## each exported function that changes an object appends one step
+ref <- referencePCA(ref, ncomp = 2)
+j <- journey(ref)
+j$step
+j$detail
 }

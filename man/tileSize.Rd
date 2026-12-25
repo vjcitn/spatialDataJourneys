@@ -16,3 +16,11 @@ A tile specification for \code{\link{makeTiles}}.
 \description{
 Tile a section into fixed-size squares
 }
+\examples{
+set.seed(1)
+xy <- cbind(x = runif(500, 0, 100), y = runif(500, 0, 100))
+spec <- tileSize(50)
+spec
+## four 50 x 50 squares
+lengths(makeTiles(xy, spec))
+}

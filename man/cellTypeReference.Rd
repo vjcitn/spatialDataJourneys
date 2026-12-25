@@ -51,6 +51,7 @@ within-cell proportionality, not integers, and is called downstream with
 non-negative, and named in both dimensions.
 }
 \examples{
+set.seed(1)
 m <- matrix(rpois(60, 3), 10, 6,
             dimnames = list(paste0("g", 1:10), paste0("c", 1:6)))
 ref <- cellTypeReference(m, rep(c("A", "B"), each = 3), source = "toy")

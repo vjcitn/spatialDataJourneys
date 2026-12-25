@@ -49,6 +49,7 @@ reference and the reference remains a plain
 and the genes used are in \code{metadata(ref)$pca[[name]]}.
 }
 \examples{
+set.seed(1)
 m <- matrix(rpois(600, 3), 30, 20,
             dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
 m[1:5, 1:10] <- m[1:5, 1:10] + 20

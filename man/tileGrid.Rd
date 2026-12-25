@@ -20,3 +20,13 @@ A tile specification for \code{\link{makeTiles}}.
 \description{
 Tile a section into a grid
 }
+\examples{
+set.seed(1)
+## cells dense at small x, sparse at large x
+xy <- cbind(x = rexp(500, 1 / 20), y = runif(500, 0, 100))
+tileGrid(3, 2)
+## equal cell counts per tile
+lengths(makeTiles(xy, tileGrid(3, 2)))
+## equal areas: counts follow the density
+lengths(makeTiles(xy, tileGrid(3, 2, balance = "area")))
+}

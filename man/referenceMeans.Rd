@@ -31,3 +31,16 @@ downstream consumers disagree: \pkg{SPLIT}'s
 and supplying the documented orientation fails with a cell-type
 mismatch rather than a dimension error.
 }
+\examples{
+set.seed(1)
+m <- matrix(rpois(600, 2), 30, 20,
+            dimnames = list(paste0("g", 1:30), paste0("c", 1:20)))
+m[1:5, 1:10] <- m[1:5, 1:10] + 20       # g1-g5 mark type A
+ref <- cellTypeReference(m, rep(c("A", "B"), each = 10), source = "toy")
+tg <- referenceMeans(ref)               # types x genes, as SPLIT needs
+dim(tg)
+rowSums(tg)
+## each type's proportions are renormalised over the genes chosen
+round(referenceMeans(ref, genes = paste0("g", 1:8),
+                     orientation = "genes_x_types"), 3)
+}

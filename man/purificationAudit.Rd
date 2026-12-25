@@ -39,3 +39,13 @@ the signature of a probe whose signal does not belong to the cells
 carrying it. The \code{retained_in_own_type} column is what distinguishes
 them, and a bimodal distribution of that column is the expected result.
 }
+\examples{
+## a small fit shipped with the package: 3 simulated types, 300 cells;
+## inst/scripts/make-toy-fit.R made it with rctdSplitTiled()
+toy <- readRDS(system.file("extdata", "toy", "toy_fit.rds",
+                           package = "spatialDataJourneys"))
+a <- purificationAudit(toy$section, toy$reference, min_cells = 20)
+head(a)
+S4Vectors::metadata(a)[c("cells_purified", "overall_retention",
+                         "retained_in_own_type_bins")]
+}
