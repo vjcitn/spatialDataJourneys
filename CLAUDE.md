@@ -229,6 +229,10 @@ OSN, never in the package.
   - Also decided: GO is worth exploring (CL's marker relations to GO
     complexes). Cell-surface marker evidence will come from a resource
     outside the ontologies, which supply vocabulary and hierarchy.
+  - GO complexes resolve to genes through ComplexPortal subunits where
+    ComplexPortal has the complex, GO annotations otherwise; positive
+    relations only, most specific cited complex per CL term. On HER2+
+    this gives the T cells CD3D/E/G, CD247, TRAC (Decision 11).
   - `inst/scripts/ontology/panel_pr_cl.R` (standalone) maps a panel to
     CL markers through `pr.db` (HGNC → `has_gene_template` → gene-level
     PR). HER2+: 56 of 313 genes are CL markers; xenpanc: 80 of 375;

@@ -1,6 +1,6 @@
 # ADR: Cell Ontology terms, context and marker evidence for cell-type calls
 
-- **Status:** Proposed. Ten directions were decided by Vince on
+- **Status:** Proposed. Eleven directions were decided by Vince on
   2026-12-24 (see Decisions so far). The rest is open.
 - **Date:** 2026-12-24
 - **Related:** `inst/ADRs/multi-reference-design.md` (comparing fits;
@@ -310,7 +310,64 @@ The 18 CL-cited complexes fall into three groups:
 has the complex. Its coverage of these immune receptor complexes is
 partial. The T cell receptor complex is the one case where it adds a
 correct, specific marker set to the PR markers: CD3D, CD3E, CD3G,
-CD247, TRAC. A rule combining the two sources is open question 7.
+CD247, TRAC.
+
+### The rule adopted (Decision 11)
+
+Each CL-cited GO complex is resolved to genes as follows:
+1. ComplexPortal's subunits, where ComplexPortal has a human complex
+   annotated to the term or to one of its GO descendants;
+2. GO annotations otherwise (`org.Hs.eg.db`, IEA and ND excluded).
+
+Two restrictions apply:
+- positive relations only;
+- for each CL term, only the most specific cited complexes. A cited
+  complex is dropped when another complex cited for the same term is
+  its GO descendant.
+
+The second restriction is needed because entailment adds GO ancestors.
+A relation to "MHC class II protein complex" entails one to "MHC
+protein complex", which ComplexPortal resolves to class I. Likewise
+IgM entails "immunoglobulin complex", and with it every isotype.
+Dropping the ancestors cut the anchors' 24 entailed positive relations
+to 13.
+
+Sources by complex:
+- ComplexPortal (11): the T cell receptor, αβ and γδ TCR; the
+  immunoglobulin complex and its IgG, IgA, IgM, IgD and IgE
+  sub-complexes; MHC protein complex; SNARE; pore complex.
+- GO (7): MHC class II, B cell receptor, Fc-gamma receptor III, pre-BCR,
+  pre-TCR, glomerular endothelium fenestra. Pre-BCR and pre-TCR have no
+  genes in either source.
+
+Markers gained by the anchors (ancestors' relations included):
+
+| Anchor term | HER2+ | xenpanc |
+|---|---|---|
+| CD4-positive, alpha-beta T cell | CD247, CD3D, CD3E, CD3G, TRAC | CD247, CD3D, CD3E |
+| CD8-positive, alpha-beta T cell | CD247, CD3D, CD3E, CD3G, TRAC | CD247, CD3D, CD3E |
+| mature NK T cell | CD247, CD3D, CD3E, CD3G, TRAC | CD247, CD3D, CD3E |
+| naive B cell | – | IGHM, IGKC, IGLC3 (IgM and IgD) |
+| memory B cell | – | CD74 (MHC class II, from GO) |
+| dendritic cell | – | CD74 (MHC class II, from GO) |
+
+Across CL, 13 terms gain a HER2+ panel marker (8 with no PR marker) and
+47 a xenpanc marker (20 with no PR marker).
+
+Against the problems found with GO alone:
+1. CD4/CD8 crossover, SYK, CEACAM1 and PIGR: gone.
+2. Every isotype and HLA-B: gone. Naive B keeps IgM and IgD, the
+   classes CL cites for it.
+3. Inverted plasma-cell negatives: gone, since negatives are not used.
+
+**Loss.** CD79A and CD79B no longer reach naive B cells. CL cites the
+immunoglobulin complex for B cells, not the B cell receptor complex
+(that is cited only as absent, on small pre-B-II cells). GO annotates
+CD79A/B to the immunoglobulin complex, but ComplexPortal's
+immunoglobulin complexes are constant regions only. CD79A/B are
+therefore a case for the outside marker resource (Decision 10).
+
+The scratch scripts for this analysis are not in the repository.
 
 ### Ontology releases on hand
 
@@ -375,6 +432,11 @@ Decided by Vince on 2026-12-24.
     will supply enough surface markers. The ontologies supply the
     vocabulary and hierarchy, and another resource the markers.
     Choosing that resource is open (question 8).
+11. **GO complexes resolve through ComplexPortal where available, GO
+    otherwise.** Positive relations only, the most specific cited
+    complex for each CL term, and each marker flagged with its source
+    (ComplexPortal or GO). The analysis behind this is in "The rule
+    adopted (Decision 11)".
 
 ## Proposed design
 
@@ -558,15 +620,8 @@ then be read from the CL hierarchy, where the anchor terms nest.
 7. **Widening marker sources within the ontologies:**
    - should `hgnc.db` be fetched (75 MB), so retired panel symbols map
      through HGNC's previous symbols?
-   - should CL's relations to GO complexes be resolved to genes
-     (Decision 9) under the restrictions in "GO complexes as markers"?
-     ComplexPortal gives the right subunits for the T cell receptor but
-     has no BCR, MHC class II or Fc-gamma receptor III. Possible rules:
-     - ComplexPortal only, accepting the losses;
-     - ComplexPortal where it has the complex, otherwise GO annotations
-       to the most specific cited term;
-     - a short hand-curated list for the immune receptor complexes,
-       recorded with its sources.
+   - (Resolution of CL's relations to GO complexes was settled by
+     Decision 11.)
 8. **The marker resource outside the ontologies (Decision 10):** which
    one? Candidates include published marker databases, the references'
    own differential expression, and a fuller atlas (the scOh PDAC atlas
