@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.19.
+Started 2026-12-10. Version 0.0.20.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -191,9 +191,9 @@ OSN, never in the package.
 - **Examples.** Every exported function has a running `@examples`
   (backlog of 16 cleared 2026-12-25), each under 1 s, except:
   - `rctdSplitTiled`, a ~20 s toy fit in `\donttest{}`;
-  - `cachedZarrStore`, the `xenpanc*` getters, `her2posStore` and
-    `xzbreast5kStore`, in `\dontrun{}`, since
-    each downloads hundreds of MB.
+  - `cachedZarrStore`, the `xenpanc*` getters, `her2posStore`,
+    `her2posRep2Store` and `xzbreast5kStore`, in `\dontrun{}`, since
+    each downloads hundreds of MB or more.
   `cellTypeQC` and `purificationAudit` start from
   `inst/extdata/toy/toy_fit.rds` (40 KB): 3 simulated types, 300 cells,
   fitted by `rctdSplitTiled()`; its calls recover the simulated types
@@ -332,13 +332,16 @@ OSN, never in the package.
   with images; added 2026-12-28, provenance partly inferred, see
   `inst/scripts/make-her2pos-store.md`); `xzbreast5kStore()`
   (`xzbr5k.zip`, 2.2 GB, no images; added 2026-12-28, see
-  `inst/scripts/make-XZBREAST5K.md`). Write a getter only once its file is
+  `inst/scripts/make-XZBREAST5K.md`); `her2posRep2Store()`
+  (`her2posRep2.zarr.zip`, 3.3 GB, with images, HER2+ Replicate 2 from
+  GEO GSM7780154; added 2026-12-28, provenance fully recorded, see
+  `inst/scripts/make-her2pos-rep2-store.md`). Write a getter only once its file is
   on OSN, so no getter points at a 404.
   - New stores from a Xenium outs zip: `inst/scripts/stores/xenium-to-store.R`
     (env var `SDJ_SDIO_PY`, a Python with spatialdata-io). It checks the
     store against the bundle, zips it and writes `provenance.json` / `.md`
     for the recipe. Rebuilding Rep1 with it on 2026-12-28 reproduced
-    `her2posStore()`'s table exactly. Next: HER2+ Rep2 (GEO GSM7780154).
+    `her2posStore()`'s table exactly. It built `her2posRep2Store()`'s store.
   - Xenium 1.0.1's `transcripts.parquet` (fastparquet 1.0.0) has a footer
     row total of 1,000,000; its row groups hold 42,638,083. R arrow's
     `nrow()` trusts the footer; sum the row groups instead.

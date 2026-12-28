@@ -171,6 +171,36 @@ her2posStore <- function(bfc = NULL, force = FALSE)
                     md5 = "ec78ac4ebcbf8afb837767300229130a",
                     bfc = bfc, force = force)
 
+#' The HER2+ breast cancer Xenium store (Janesick et al., Replicate 2)
+#'
+#' Returns the path of `her2posRep2.zarr`, a SpatialData Zarr store made
+#' from Replicate 2 of the dataset behind [her2posStore()]: a technical
+#' replicate, another section of the same biopsy (Janesick et al. 2023,
+#' Nature Communications 14, 8353; GEO GSM7780154). Same 313-gene panel
+#' and Xenium Onboard Analysis 1.0.1; 118,752 cells, 31,997,227
+#' transcripts. Like Replicate 1's store it holds the morphology focus and
+#' MIP images and follows Xenium 1.x conventions (integer `cell_id`, `-1`
+#' for unassigned transcripts). The first call downloads a 3.3 GB zip from
+#' the Open Storage Network (no egress charge) into the BiocFileCache,
+#' checks its MD5 and unzips it there, needing about 7 GB in total; later
+#' calls return the cached path.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the unzipped `her2posRep2.zarr`.
+#' @seealso `inst/scripts/make-her2pos-rep2-store.md` for how the store was
+#'   made, by `inst/scripts/stores/xenium-to-store.R`.
+#' @examples
+#' \dontrun{
+#' ## 3.3 GB download on first use
+#' sd <- spatialdataR::readSpatialData(her2posRep2Store(), images = FALSE)
+#' }
+#' @export
+her2posRep2Store <- function(bfc = NULL, force = FALSE)
+    cachedZarrStore(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/her2posRep2.zarr.zip"),
+                    md5 = "1b173f8cceb443d4abaefdb997a1090a",
+                    bfc = bfc, force = force)
+
 #' The Xenium Prime 5K breast cancer store
 #'
 #' Returns the path of `XZBREAST5K.zarr`, a SpatialData Zarr store made
