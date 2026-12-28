@@ -1,0 +1,213 @@
+# ADR: Images in their own remote Zarr store, joined to a local SpatialData object
+
+- **Status:** Proposed. Raised by Vince on 2026-12-28. Nothing decided.
+- **Date:** 2026-12-28
+- **Related:** `inst/scripts/make-XZBREAST5K.md` (why that store has no
+  images), `inst/scripts/make-he-tiles.md` (the xenpanc H&E, kept outside
+  any store), `cachedZarrStore()` in `R/store.R`, and the design
+  constraints in `CLAUDE.md`.
+
+## Terms and symbols
+
+| Term | Meaning |
+|---|---|
+| store | A SpatialData Zarr directory tree: `zarr.json` at the root, then `images/`, `labels/`, `points/`, `shapes/`, `tables/`. Zarr v3 throughout. |
+| element | One named entry of a store, e.g. `images/morphology_focus`. |
+| `sd` | A `SpatialData` object in R (spatialdataR), from `readSpatialData(path)`. |
+| core store | A store without images: table, points, shapes. `XZBREAST5K.zarr` is one; `xzbreast5kStore()` returns its path. |
+| image store | A store with only an `images/` layer, possibly several image elements. |
+| OME-NGFF | The OME Next-Generation File Format: the Zarr layout of a multiscale image, with `multiscales` metadata, axes and coordinate transformations. SpatialData images are OME-NGFF images. |
+| multiscale | An image stored at several resolutions (levels), level 0 the full one. |
+| chunk | The unit of a Zarr array read or written at once; on S3, one object, unless sharded. |
+| shard | A Zarr v3 object holding many chunks with an index, so one object can serve many chunk reads by byte range. |
+| S3 | The Amazon object-storage API. OSN (Open Storage Network, where `BiocXenZarr/` lives) and Cloudflare R2 both speak it. |
+| `global` | The coordinate system a Xenium store's elements share; image pixels of 0.2125 µm (see `CLAUDE.md`). |
+| focus images | The four `morphology_focus/morphology_focus_000N.ome.tif` files of a Xenium 3.0 bundle: the 2-D (focus-projected) DAPI and segmentation-stain channels. |
+| z-stack | `morphology.ome.tif`, the 3-D DAPI image. |
+| `B` | A size in bytes, given as log10(B) when B ≥ 10^6. |
+
+## Context
+
+The XZBREAST5K bundle (log10 B = 10.61) gave a core store of
+log10 B = 9.72 (9.34 zipped), because the conversion with images ran out
+of memory. The focus images left out are log10 B = 9.94 as OME-TIFF; the
+z-stack another 10.39. The xenpanc H&E (log10 B = 9.29) is not in
+XZARR either: the package ships two 250 µm JPEG crops of it and points
+at the 10x URL for the rest.
+
+So images are the bulk of every Xenium dataset, the part most often left
+out, and the part most analyses here do not need: RCTD, SPLIT and the QC
+functions read only the table, transcripts and boundaries. Views do need
+them, and some questions do (does a call agree with the stain, the H&E?).
+
+The question: keep the images in a separate Zarr store on S3 (OSN or R2),
+and join them to the core store when wanted?
+
+## Does it make sense?
+
+Yes, with one qualification that shapes the whole design: **the
+SpatialData format has no way for one store to refer to an element held
+in another.** There is no link or "external element" in the spec, and
+Zarr v3 has no symlinks. A Python `SpatialData` object can hold an image
+backed lazily by another store (`is_self_contained()` reports exactly
+this), but writing it copies the data. So the reference cannot live in
+the store. It has to live in something next to it, and the join has to
+happen at read time, in memory.
+
+What makes it worth doing:
+
+- **Images are optional to every analysis here.** The core store stays
+  small enough to download whole and cache (`cachedZarrStore()`);
+  images are read only for what is looked at.
+- **Lazy remote reads match how images are used.** A view at one zoom
+  reads one level of one region: a few chunks, not log10 B = 9.94.
+  Downloading a whole zip, the current getter pattern, is the wrong shape
+  for images.
+- **Both sides already read S3.** Rarr 2.2 reads Zarr v3 on S3, sharded
+  arrays included (`read_zarr_array(..., s3_client =)`). In Python,
+  spatialdata 0.9's `read_zarr()` accepts a `UPath`, which can name a remote store.
+- **Conversion becomes its own small job.** The image pass that ran out
+  of memory can run alone, on a larger machine, once, and its result is
+  published; nobody repeats the 41 GB download for images.
+- **One image store can serve several core stores**, e.g. a re-segmented
+  or relabelled version of the same section, as long as `global` is the
+  same.
+
+What argues against, or needs care:
+
+- **Two things to keep in step.** The core store and the image store must
+  share `global`. Nothing enforces it; a check at join time must.
+- **No single file to hand someone.** Sharing an analysis then means
+  sharing a core store plus a pointer, and the pointer must not rot.
+- **spatialdataR reads local stores only.** `readSpatialData()` lists
+  directories with `list.dirs()`, and `readImage()` opens levels with
+  `ZarrArray(path)`. Whether `readImage()` accepts an S3 URL, through
+  Rarr and ZarrArray, is untested. This is the first thing to find out.
+- **Many objects.** Unsharded, level 0 of one channel at 1024 x 1024
+  chunks is about 3,300 objects over the tissue region (log10 of the region
+  in pixels = 9.54), about 4,400 with all levels, about 17,600 for four
+  channels. Fine for S3; slow to upload object by object, and unpleasant
+  as a zip. Sharding cuts this to hundreds.
+- **Not every codec is everywhere.** If the image store uses a codec
+  Rarr lacks, R cannot read it. Use the defaults spatialdata writes
+  (Blosc/Zstd), which Rarr reads, and test on both sides.
+
+## Proposal
+
+### 1. The image store is itself a SpatialData store
+
+Written by the same reader as the core store, with every layer but images
+off, so it carries the same coordinate systems and transforms:
+
+```python
+sdata = spatialdata_io.xenium(
+    "<unzipped bundle>",
+    cells_boundaries=False, nucleus_boundaries=False,
+    transcripts=False, cells_as_circles=False, cells_labels=False,
+    nucleus_labels=False, cells_table=False,
+    morphology_focus=True, morphology_mip=False, aligned_images=False,
+)
+sdata.write("XZBREAST5K_images.zarr")
+```
+
+(Argument names to be checked against spatialdata-io 0.7.2, the version
+that wrote the core store.) A separate H&E, with its alignment matrix,
+can be added as another image element with an affine transform to
+`global`, as `make-he-tiles.md` does by hand for xenpanc.
+
+The alternative, reading the OME-TIFFs in place through a virtual Zarr
+(kerchunk, VirtualiZarr, tifffile's Zarr view), avoids the conversion
+but makes the codec whatever 10x chose. If the focus images use
+JPEG 2000 or another codec Rarr cannot decode, R is shut out.
+Not recommended unless the OME headers show a codec Rarr reads.
+
+The z-stack is left out unless someone needs 3-D: it is 2.8 times the
+focus images and nothing here uses z.
+
+### 2. The reference lives in a small manifest beside the core store
+
+Since the store cannot point to the image store, a JSON manifest does:
+
+```json
+{
+  "core": {"url": ".../BiocXenZarr/xzbr5k.zip", "md5": "a8214593..."},
+  "images": [
+    {"url": "s3://bir190004-bucket01/BiocXenZarr/xzbr5k_images.zarr",
+     "endpoint": "https://mghp.osn.xsede.org",
+     "version": "2026-12-28",
+     "elements": ["morphology_focus"],
+     "coordinate_system": "global",
+     "check": {"zarr.json": "<md5>", "images/morphology_focus/zarr.json": "<md5>"}}
+  ]
+}
+```
+
+The image store's URL includes a version and is never overwritten in
+place; a new conversion gets a new path. Checksums of the metadata files
+make a silent change detectable without reading the chunks.
+
+Whether the manifest lives in the package (`inst/extdata/stores/`), on
+OSN beside the zip, or in the core store's root `zarr.json` attributes
+(a custom key, invisible to readers that do not know it) is open
+question 1.
+
+### 3. The join happens in R, in one function
+
+A getter in the style of `xzbreast5kStore()`, or an argument to it,
+returns the core store path as now; a second function opens the
+images and attaches them:
+
+```r
+sd <- readSpatialData(xzbreast5kStore())       # local, cached
+sd <- withRemoteImages(sd, manifest = "xzbreast5k")   # proposed
+images(sd)                                     # now lists morphology_focus
+```
+
+`withRemoteImages()` would read each manifest entry with `readImage()`
+on the remote path, check that the element's transform to the named
+coordinate system matches what the core store expects, and add it with
+`image(sd, name) <- img`. It changes an object, so it records one
+`.step()` with the URL, version and element names. No new class: the
+result is a `SpatialData` object whose image arrays happen to be remote
+`ZarrArray`s.
+
+Caching is chunk-level and optional: either no cache (each read goes to
+S3) or a local chunk cache keyed by URL. BiocFileCache is file-level
+and fits the core zip, not image chunks. Whether to offer a "mirror"
+that downloads the whole image store once is open question 4.
+
+Python gets the same manifest and a short function in
+`inst/scripts/viz/` that does the join with `spatialdata.read_zarr()` on
+both, so `section_view.py` can show the stain under the calls.
+
+## What to find out before deciding
+
+1. Does `readImage("s3://...")` work in spatialdataR (devel and 1.0.0),
+   or what is the smallest change that makes it? Try on a small image
+   store on OSN. This decides between "use as is", "patch upstream" and
+   "read with Rarr directly".
+2. Read time for one 1024 x 1024 tile at level 0 and for a whole coarse
+   level, from OSN and from R2, in R and Python.
+3. The focus images' codec, tile size and pyramid, from the OME headers
+   now being collected.
+4. Peak memory of the image-only conversion on the 125 GB machine.
+5. Whether spatialdata 0.9 writes sharded arrays, and whether the
+   result opens in Rarr.
+
+## Open questions
+
+1. Where does the manifest live: in the package, on OSN, or in the core
+   store's root attributes?
+2. OSN or R2? OSN is where the data already is, and free to read; R2 has
+   no egress fees and a CDN, and needs an account someone pays for.
+3. Should `xzbreast5kStore()` gain an `images = TRUE` argument, or should
+   joining stay a separate, explicit step?
+4. Chunk cache, full mirror, or neither?
+5. Sharded or not? Fewer objects versus a feature Rarr has only recently
+   supported for reading, and writing support that is not yet there.
+6. Does the same pattern apply to xenpanc (H&E and focus images) and
+   HER2+ (whose store already holds its images), so that every store is
+   a core store plus image stores?
+7. Upstream: is a store-to-store reference worth proposing to the
+   SpatialData format (scverse), with Vince as a spatialdataR co-author?
+   Until it exists, the manifest is the reference.

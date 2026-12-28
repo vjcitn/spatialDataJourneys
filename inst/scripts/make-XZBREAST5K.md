@@ -110,11 +110,78 @@ dated 2024-10-18 21:17-21:20. Sizes in GB (10^9 bytes):
 The four `morphology_focus` files, 8.66 GB together, are the images the
 conversion left out. They hold the channels segmentation used: DAPI and
 the boundary and interior stains. Which channel each file holds is in its
-OME-XML header; that was not read here.
+OME-XML header, not yet read (see below).
 
-The bundle's `experiment.xenium` (run name, panel, instrument and analysis
-versions, UUIDs) was not read before the bundle was deleted, and the
-conversion does not carry it into the store.
+### What the bundle records about the run
+
+`inst/scripts/xenium-bundle-meta.py` was run on the 2026-12-28 download,
+with `--no-ome`. It took 5 s, and its output (48 MB zipped) is kept
+outside the package. The conversion carries none of the following into
+the store.
+
+From `experiment.xenium`:
+
+| field | value |
+|---|---|
+| run name | Xenium Prime + 100g Custom |
+| run start | 2024-06-13T21:22:41Z |
+| region | Breast_Cancer, FFPE |
+| panel | Xenium Human 5K with Cell Typing + HPV-16/18 and SNV Add-on |
+| base panel | `hAtlas_v1.1`, Xenium Human 5K Pan Tissue & Pathways, 5,001 targets |
+| add-on | 100 targets |
+| chemistry | v2; pixel size 0.2125 µm; z step 3.0 µm |
+| segmentation stain | Xenium Multi-Tissue Stain (`xenium_cell_segmentation_stains_v1`) |
+| analysis | `xenium-3.0.0.15`, file format 5.1.0 |
+| instrument | serial and software both "R&D" |
+| later processing | `xeniumranger relabel` 3.0.0.17 with `--panel=Xenium_Prime_addon_panel.json` |
+
+The bundle is therefore not raw onboard output: 10x relabelled it with
+Xenium Ranger, against the add-on panel definition. `original_analysis_uuid`
+(`caabc3a9-…`) differs from `analysis_uuid` (`548c50c8-…`). As 10x
+documents `relabel`, it reassigns gene names to codewords from a new panel
+file and leaves segmentation as it was. That is how the 100 add-on targets
+got their names. The bundle itself does not say what the onboard run
+called them.
+
+`gene_panel.json` has 8,456 targets: 5,101 genes, 3,294 deprecated
+codewords, 40 negative controls and 21 genomic controls. The store's table
+has exactly the 5,101 genes. 15 of the 100 add-on rows are not genes:
+
+- `HPV16-E6`, `HPV16-E7`, `HPV18-E6`, `HPV18-E7`;
+- 11 allele-specific probes of the form `Human_<gene>_<variant>_<ALT|WT>:<base>`,
+  for CTNNB1 G34E and S33C, FGFR3 D641N and R248H, PIK3CA M1043I and PTEN
+  G129E (CTNNB1 G34E has no WT probe).
+
+All 15 are rows of the store's table. No single-cell reference has them,
+so a fit against a reference drops them when it intersects genes. They are
+available to a per-cell readout outside the fit, such as HPV positivity.
+
+From `metrics_summary.csv`:
+
+| metric | value |
+|---|---:|
+| cells | 699,110 (2.2% with no transcripts) |
+| high-quality decoded transcripts | 80,158,637 (of 92,792,352 decoded) |
+| fraction assigned to cells | 0.893 |
+| median transcripts per cell | 51 (48 base panel, 3 add-on) |
+| median genes per cell | 47 |
+| fraction decoded at Q20 | 0.864 (base 0.866, add-on 0.827) |
+| negative control probe rate | 0.0014 |
+| estimated false positives per cell | 0.15 (3.76 counting genomic controls) |
+| cells by boundary / interior stain / nucleus expansion | 100,621 / 555,829 / 42,660 |
+
+The segmentation counts equal those of `segmentation_method` in the
+store. The store's 109.4 million transcripts exceed both transcript
+counts above, so `points/transcripts` holds detections that neither
+counts. Control probes and deprecated codewords are the likely ones, but
+this has not been checked against the `feature_name` column.
+
+`analysis.tar.gz` holds 10x's own clustering: graph-based (28 clusters on
+683,798 cells, those with transcripts) and k-means for k = 2 to 10, each
+with a differential expression table, and a 10-component PCA. It also
+holds a UMAP projection, which this package does not use.
+`aux_outputs.tar.gz` holds QC images (per-cycle channel images,
+background, overview scan) and the field-of-view locations: 356 fields.
 
 ## Conversion
 
@@ -249,8 +316,8 @@ and are not affected in either version.
 
 - A checksum published by 10x, if the dataset page lists one, to compare
   with the MD5 above.
-- The fields of the bundle's `experiment.xenium` (run and panel names,
-  instrument and analysis versions, UUIDs).
+- The channel held by each `morphology_focus` file: rerun
+  `xenium-bundle-meta.py` without `--no-ome`.
 - The dataset page's exact title and licence terms.
 - The Python version, and the versions of anndata, zarr and dask.
 - The memory of the remote host, and so the size of machine that the

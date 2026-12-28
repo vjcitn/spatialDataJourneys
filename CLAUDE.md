@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.12.
+Started 2026-12-10. Version 0.0.13.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -310,6 +310,13 @@ OSN, never in the package.
   from a store; results on XZBREAST5K are in the README there. On Windows
   spacexr's `MulticoreParam` gives 1 worker; a `BPPARAM` argument in
   spacexr would fix it, and Vince is raising that with its authors.
+
+- **Remote image stores: `inst/ADRs/remote-image-stores.md` (Proposed,
+  2026-12-28).** Images in their own SpatialData store on S3 (OSN or R2),
+  joined at read time to a local core store through a manifest, since the
+  format has no store-to-store reference. Untested first step: whether
+  spatialdataR's `readImage()` reads an S3 path. 7 open questions; write
+  no code from it until they are settled.
 
 - **Stores on OSN** (`BiocXenZarr/` in `bir190004-bucket01`), each with a
   getter built on `cachedZarrStore()`: download once into BiocFileCache,
