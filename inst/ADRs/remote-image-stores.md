@@ -188,12 +188,58 @@ both, so `section_view.py` can show the stain under the calls.
 
 ## What to find out before deciding
 
-1. Does `readImage("s3://...")` work in spatialdataR (devel and 1.0.0),
-   or what is the smallest change that makes it? Try on a small image
-   store on OSN. This decides between "use as is", "patch upstream" and
-   "read with Rarr directly".
-2. Read time for one 1024 x 1024 tile at level 0 and for a whole coarse
-   level, from OSN and from R2, in R and Python.
+1. ~~Does `readImage()` read a remote store?~~ Answered 2026-12-28.
+   - **Test store:** `BiocXenZarr/test/rep1_focus_l2.zarr` on OSN, 85 MB
+     in 102 files. It holds the HER2+ Rep1 DAPI focus image from TIFF
+     level 2 down: 6 levels, scale0 6,444 x 8,854, with a Scale of
+     4.00031 x 4.0 to "global". It was made with `focus-to-zarr.py
+     --from-level 2` and checked with `rclone check` (0 differences).
+   - **Rarr 2.2.2** reads an HTTPS URL as is, both
+     `read_zarr_attributes()` and `read_zarr_array()`. The `s3://` form
+     with an anonymous paws client failed with "no metadata files"; that
+     client configuration was not explored further, since HTTPS works.
+     `ZarrArray()` also reads an HTTPS level directly.
+   - **spatialdataR 0.99.36:**
+     - `readSpatialData(url)` silently returns an empty object, since it
+       finds elements with `list.dirs()`.
+     - `readImage(url)` stops with "metadata does not match the names of
+       Zarr arrays". The cause is one line:
+       `.validate_multiscales_paths()` checks the level paths against
+       `list.files()`.
+     - With that function patched in the session to check each level's
+       `zarr.json` for a URL, `readImage()` works. Every level and the
+       transform come through, a level-0 tile is identical to the local
+       copy, and `image(sd, "remote_focus") <- im` joins it to a local
+       object.
+     - So the smallest upstream change is to that function.
+       `readSpatialData()` on a whole remote store needs a manifest or
+       consolidated metadata in place of directory listing.
+   - **Python spatialdata 0.9.0:**
+     - `read_zarr()` rejects remote stores. A URL string or UPath fails
+       in `_resolve_zarr_store()` (`FsspecStore` is given `fs` twice). A
+       ready-made `FsspecStore` fails with "requires a local zarr store".
+     - The private `_read_multiscale(url, "image", CurrentRasterFormat())`
+       reads the element, with its transform, and the pixels match.
+     - `sdata.images[name] = img` and the `SpatialData(images=...)`
+       constructor both accept it. Only printing the object fails, when
+       its display resolves backing files over HTTP.
+     - The VM has 0.9.1a1, which was not tried.
+   - **Note:** `/usr/local/bin/curl` on the development Mac rejects
+     OSN's certificate (an SSL.com 2022 root missing from its bundle).
+     `/usr/bin/curl`, R and Python accept it. The chain OSN serves is
+     correct.
+2. Read times from OSN (development Mac, home network, 2026-12-28):
+
+   | reader | operation | time |
+   |---|---|---|
+   | spatialdataR (patched) | `readImage()`, metadata of all 6 levels | 1.8 s |
+   | spatialdataR | whole coarsest level, 201 x 276 | 0.2 s |
+   | spatialdataR | one 1024 x 1024 chunk at scale0 | 0.7 s |
+   | spatialdataR | 2048 x 2048 (4 chunks) at scale0 | 1.5 s |
+   | Python | `_read_multiscale()`, metadata | 0.4 s |
+   | Python | one 1024 x 1024 chunk at scale0 | 0.26 s |
+
+   R2 is not tested, and neither is anything from the Jetstream2 VM.
 3. ~~The focus images' codec, tile size and pyramid.~~ Answered
    2026-12-28: JPEG 2000, 1024 x 1024 tiles, 9 levels, one channel per
    file (DAPI, boundary, interior RNA, interior protein). See

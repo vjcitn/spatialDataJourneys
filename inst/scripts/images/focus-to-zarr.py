@@ -2,6 +2,7 @@
 
     python -I focus-to-zarr.py <morphology_focus dir> <out.zarr>
            [--name morphology_focus] [--workers 4] [--levels N]
+           [--from-level K]
 
 The input is a directory holding the focus image of a Xenium bundle:
 for Xenium Onboard Analysis >= 2.0 the unzipped `morphology_focus/`,
@@ -28,6 +29,11 @@ shape relative to level 0. The output is written to <out.zarr>.partial and
 renamed when complete. Needs the Zarr-v3 stack in
 inst/scripts/viz/requirements.txt (spatialdata, tifffile, imagecodecs).
 Run with python -I, from outside the input directory.
+
+--from-level K drops the K largest levels: the store's scale0 is the
+TIFF's level K, and its transform to "global" is the Scale from level K
+back to level 0, so it still overlays the core store in full-resolution
+pixels. This makes small stores for testing, or previews.
 """
 
 import argparse
@@ -44,7 +50,7 @@ import zarr
 
 from spatialdata import SpatialData
 from spatialdata.models import Image2DModel
-from spatialdata.transformations import Identity, set_transformation
+from spatialdata.transformations import Identity, Scale, set_transformation
 
 
 def channel_map(path):
@@ -80,6 +86,8 @@ def main():
                     help="dask threads; peak memory grows with this")
     ap.add_argument("--levels", type=int, default=None,
                     help="write only the first N pyramid levels (testing)")
+    ap.add_argument("--from-level", type=int, default=0,
+                    help="skip the K largest levels; scale0 is TIFF level K")
     a = ap.parse_args()
 
     out = os.path.abspath(a.out)
@@ -121,6 +129,9 @@ def main():
     else:
         sys.exit("unexpected series axes %s, shape %s" % (axes, shapes[0]))
     n_levels = min(len(shapes), a.levels) if a.levels else len(shapes)
+    k0 = a.from_level
+    if not 0 <= k0 < n_levels:
+        sys.exit("--from-level must be in [0, %d)" % n_levels)
     print("channels:", ", ".join("%d %s <- %s" % (c, names[c], files[c])
                                  for c in range(len(names))))
     print("series %s, %d levels, level 0 %s %s, read %s" % (
@@ -128,17 +139,25 @@ def main():
         "file by file" if per_file else "as one series"))
 
     tree = {}
-    for k in range(n_levels):
+    for k in range(k0, n_levels):
         if per_file:
             arr = da.stack([level_array(p, k) for p in paths])
         else:
             arr = level_array(paths[0], k)
             if one_channel:
                 arr = arr[None]
-        tree["scale%d" % k] = xr.Dataset({"image": xr.DataArray(
+        tree["scale%d" % (k - k0)] = xr.Dataset({"image": xr.DataArray(
             arr, dims=("c", "y", "x"), coords={"c": names})})
     img = xr.DataTree.from_dict(tree)
-    set_transformation(img, {"global": Identity()}, set_all=True)
+    if k0 == 0:
+        to_global = Identity()
+    else:
+        sy = shapes[0][-2] / shapes[k0][-2]
+        sx = shapes[0][-1] / shapes[k0][-1]
+        to_global = Scale([sy, sx], axes=("y", "x"))
+        print("scale0 = TIFF level %d %s, Scale (y, x) to global %.6f %.6f"
+              % (k0, shapes[k0], sy, sx))
+    set_transformation(img, {"global": to_global}, set_all=True)
     Image2DModel().validate(img)
 
     sd = SpatialData(images={a.name: img})
