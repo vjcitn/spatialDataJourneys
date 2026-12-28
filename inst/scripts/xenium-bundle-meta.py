@@ -17,7 +17,9 @@ or the matrices. Standard library only. Writes into <outdir>:
   ome/<image>.xml        the OME-XML header (TIFF ImageDescription) of each
                          morphology_focus image, which names its channels;
                          --all-images adds the z-stack morphology.ome.tif
-  ome/channels.tsv       image, channel index, channel name, from those headers
+  ome/channels.tsv       image, channel index, name and purpose, and whether
+                         the file itself holds that channel (a multi-file
+                         OME-TIFF repeats every channel in every header)
   ome/tiff_tags.tsv      image size, bit depth, compression, tile size and
                          sub-IFD (pyramid) count, from each first IFD
 
@@ -192,6 +194,36 @@ def tiff_first_ifd(zf, member, max_seek):
         "utf-8", "replace"), ""
 
 
+def channel_rows(filename, xml):
+    """One row per channel the XML names. A multi-file OME-TIFF repeats the
+    whole description in every file; TiffData maps channels to files by
+    UUID, and the root UUID is this file's, so in_this_file says which
+    channel(s) the file itself holds ("" if the XML has no TiffData)."""
+    root = re.search(r'<OME\b[^>]*\bUUID="([^"]*)"', xml)
+    own = root.group(1) if root else None
+    held = {}
+    for td in re.finditer(r"<TiffData\b([^>]*)>(.*?)</TiffData>", xml, re.S):
+        c = re.search(r'\bFirstC="(\d+)"', td.group(1))
+        u = re.search(r"<UUID\b[^>]*>([^<]*)</UUID>", td.group(2))
+        if c and u:
+            held[int(c.group(1))] = u.group(1).strip() == own
+    purpose = {}
+    for a in re.finditer(r'<MapAnnotation\b[^>]*\bID="([^"]*)"[^>]*>(.*?)'
+                         r"</MapAnnotation>", xml, re.S):
+        v = re.search(r'<M\s+K="Purpose">([^<]*)</M>', a.group(2))
+        if v:
+            purpose[a.group(1)] = v.group(1)
+    rows = []
+    chans = re.finditer(r"<Channel\b([^>]*?)(/>|>(.*?)</Channel>)", xml, re.S)
+    for n, c in enumerate(chans):
+        nm = re.search(r'\bName="([^"]*)"', c.group(1))
+        ref = re.search(r'<AnnotationRef\s+ID="([^"]*)"', c.group(3) or "")
+        inf = "" if not held else ("yes" if held.get(n) else "no")
+        rows.append((filename, n, nm.group(1) if nm else "",
+                     purpose.get(ref.group(1), "") if ref else "", inf))
+    return rows
+
+
 def ome_files(zf, out, all_images, max_seek):
     imgs = [i for i in zf.infolist() if i.filename.endswith(".ome.tif")
             and (all_images or "morphology_focus" in i.filename)]
@@ -207,13 +239,11 @@ def ome_files(zf, out, all_images, max_seek):
         stem = m.filename.replace("/", "__")
         with open(os.path.join(out, "ome", stem + ".xml"), "w") as f:
             f.write(xml)
-        for n, c in enumerate(re.finditer(r"<Channel\b[^>]*>", xml)):
-            nm = re.search(r'\bName="([^"]*)"', c.group(0))
-            rows.append((m.filename, n, nm.group(1) if nm else ""))
+        rows.extend(channel_rows(m.filename, xml))
     with open(os.path.join(out, "ome", "channels.tsv"), "w") as f:
-        f.write("image\tchannel\tname\n")
+        f.write("image\tchannel\tname\tpurpose\tin_this_file\n")
         for r in rows:
-            f.write("%s\t%d\t%s\n" % r)
+            f.write("%s\t%d\t%s\t%s\t%s\n" % r)
     cols = list(TAGS.values())
     with open(os.path.join(out, "ome", "tiff_tags.tsv"), "w") as f:
         f.write("image\t" + "\t".join(cols) + "\tnote\n")

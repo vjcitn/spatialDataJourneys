@@ -108,9 +108,26 @@ dated 2024-10-18 21:17-21:20. Sizes in GB (10^9 bytes):
 | `experiment.xenium` | 2,883 bytes | no |
 
 The four `morphology_focus` files, 8.66 GB together, are the images the
-conversion left out. They hold the channels segmentation used: DAPI and
-the boundary and interior stains. Which channel each file holds is in its
-OME-XML header, not yet read (see below).
+conversion left out. Together they are one multi-file OME-TIFF: every
+file's OME-XML describes all four channels, and its `TiffData` elements
+map channel N to `morphology_focus_000N.ome.tif` by UUID. Read on
+2026-12-28 with `xenium-bundle-meta.py`:
+
+| file | channel | name | purpose (OME `MapAnnotation`) |
+|---|---:|---|---|
+| `morphology_focus_0000.ome.tif` | 0 | DAPI | Nuclear |
+| `morphology_focus_0001.ome.tif` | 1 | ATP1A1/CD45/E-Cadherin | Boundary |
+| `morphology_focus_0002.ome.tif` | 2 | 18S | Interior - RNA |
+| `morphology_focus_0003.ome.tif` | 3 | alphaSMA/Vimentin | Interior - Protein |
+
+Each is 51,265 x 74,945 pixels (log10 of the pixel count = 9.58), uint16,
+0.2125 µm per pixel, in 1024 x 1024 tiles compressed with JPEG 2000 (TIFF
+compression 34712), with 8 sub-IFDs, so 9 pyramid levels. The HER2+ Rep1
+bundle uses the same compression and tiling.
+
+The interior stain of `segmentation_method` therefore has two channels,
+18S (RNA) and alphaSMA/Vimentin (protein). The store does not say which,
+or whether both, defined a given cell.
 
 ### What the bundle records about the run
 
@@ -316,8 +333,6 @@ and are not affected in either version.
 
 - A checksum published by 10x, if the dataset page lists one, to compare
   with the MD5 above.
-- The channel held by each `morphology_focus` file: rerun
-  `xenium-bundle-meta.py` without `--no-ome`.
 - The dataset page's exact title and licence terms.
 - The Python version, and the versions of anndata, zarr and dask.
 - The memory of the remote host, and so the size of machine that the

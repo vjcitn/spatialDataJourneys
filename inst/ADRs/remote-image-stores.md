@@ -22,7 +22,7 @@
 | shard | A Zarr v3 object holding many chunks with an index, so one object can serve many chunk reads by byte range. |
 | S3 | The Amazon object-storage API. OSN (Open Storage Network, where `BiocXenZarr/` lives) and Cloudflare R2 both speak it. |
 | `global` | The coordinate system a Xenium store's elements share; image pixels of 0.2125 µm (see `CLAUDE.md`). |
-| focus images | The four `morphology_focus/morphology_focus_000N.ome.tif` files of a Xenium 3.0 bundle: the 2-D (focus-projected) DAPI and segmentation-stain channels. |
+| focus images | The four `morphology_focus/morphology_focus_000N.ome.tif` files of a Xenium 3.0 bundle: one 2-D (focus-projected) channel each, DAPI and three segmentation stains, together one multi-file OME-TIFF. |
 | z-stack | `morphology.ome.tif`, the 3-D DAPI image. |
 | `B` | A size in bytes, given as log10(B) when B ≥ 10^6. |
 
@@ -83,11 +83,15 @@ What argues against, or needs care:
   directories with `list.dirs()`, and `readImage()` opens levels with
   `ZarrArray(path)`. Whether `readImage()` accepts an S3 URL, through
   Rarr and ZarrArray, is untested. This is the first thing to find out.
-- **Many objects.** Unsharded, level 0 of one channel at 1024 x 1024
-  chunks is about 3,300 objects over the tissue region (log10 of the region
-  in pixels = 9.54), about 4,400 with all levels, about 17,600 for four
-  channels. Fine for S3; slow to upload object by object, and unpleasant
-  as a zip. Sharding cuts this to hundreds.
+- **Many objects.** The 5K focus image is 51,265 x 74,945 pixels per
+  channel. Unsharded, at 1024 x 1024 chunks, level 0 of one channel is
+  3,774 objects, 5,083 over all 9 levels, and 20,332 for the four
+  channels. That is fine for S3, but slow to upload object by object and
+  unpleasant as a zip. Sharding cuts it to hundreds.
+- **The converted store will be bigger than the TIFFs.** Uncompressed,
+  the four channels at level 0 are log10 B = 10.49. 10x's JPEG 2000 brings
+  them to log10 B = 9.94. Blosc/Zstd is lossless and generally compresses
+  16-bit fluorescence less well; the size has to be measured.
 - **Not every codec is everywhere.** If the image store uses a codec
   Rarr lacks, R cannot read it. Use the defaults spatialdata writes
   (Blosc/Zstd), which Rarr reads, and test on both sides.
@@ -115,11 +119,13 @@ that wrote the core store.) A separate H&E, with its alignment matrix,
 can be added as another image element with an affine transform to
 `global`, as `make-he-tiles.md` does by hand for xenpanc.
 
-The alternative, reading the OME-TIFFs in place through a virtual Zarr
-(kerchunk, VirtualiZarr, tifffile's Zarr view), avoids the conversion
-but makes the codec whatever 10x chose. If the focus images use
-JPEG 2000 or another codec Rarr cannot decode, R is shut out.
-Not recommended unless the OME headers show a codec Rarr reads.
+The alternative is to read the OME-TIFFs in place through a virtual Zarr
+(kerchunk, VirtualiZarr, tifffile's Zarr view), which avoids the
+conversion but keeps 10x's codec. The headers settle this: the 5K focus
+images and the HER2+ Rep1 images are all JPEG 2000 (TIFF compression
+34712), 1024 x 1024 tiles. Rarr cannot decode JPEG 2000, so R would be shut
+out. **Rejected for R; convert.** A Python-only viewer could still read
+the TIFFs in place through tifffile and imagecodecs.
 
 The z-stack is left out unless someone needs 3-D: it is 2.8 times the
 focus images and nothing here uses z.
@@ -188,8 +194,10 @@ both, so `section_view.py` can show the stain under the calls.
    "read with Rarr directly".
 2. Read time for one 1024 x 1024 tile at level 0 and for a whole coarse
    level, from OSN and from R2, in R and Python.
-3. The focus images' codec, tile size and pyramid, from the OME headers
-   now being collected.
+3. ~~The focus images' codec, tile size and pyramid.~~ Answered
+   2026-12-28: JPEG 2000, 1024 x 1024 tiles, 9 levels, one channel per
+   file (DAPI, boundary, interior RNA, interior protein). See
+   `make-XZBREAST5K.md`.
 4. Peak memory of the image-only conversion on the 125 GB machine.
 5. Whether spatialdata 0.9 writes sharded arrays, and whether the
    result opens in Rarr.
