@@ -181,9 +181,10 @@ not been checked.
 **spatialdataR 1.0.0 reads only `part.0.parquet`.** Its `readPoint()`
 hard-codes that file, so `points(sd)` shows 6,838,688 of the 109,411,890
 transcripts, without warning. `XZARR` is split into 6 files the same
-way. `panelQC()` and `inst/scripts/viz/section_tx.R` open the whole
-`points.parquet` directory with `arrow::open_dataset()` and are not
-affected.
+way. This is fixed in the Bioconductor devel branch of spatialdataR;
+it applies to 1.0.0 only. `panelQC()` and `inst/scripts/viz/section_tx.R`
+open the whole `points.parquet` directory with `arrow::open_dataset()`
+and are not affected in either version.
 
 ## Not yet recorded
 

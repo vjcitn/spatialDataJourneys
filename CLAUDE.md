@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.10.
+Started 2026-12-10. Version 0.0.11.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -191,7 +191,7 @@ OSN, never in the package.
 - **Examples.** Every exported function has a running `@examples`
   (backlog of 16 cleared 2026-12-25), each under 1 s, except:
   - `rctdSplitTiled`, a ~20 s toy fit in `\donttest{}`;
-  - `cachedZarrStore` and the `xenpanc*` getters, in `\dontrun{}`, since
+  - `cachedZarrStore`, the `xenpanc*` getters and `her2posStore`, in `\dontrun{}`, since
     each downloads hundreds of MB.
   `cellTypeQC` and `purificationAudit` start from
   `inst/extdata/toy/toy_fit.rds` (40 KB): 3 simulated types, 300 cells,
@@ -309,6 +309,14 @@ OSN, never in the package.
   from a store; results on XZBREAST5K are in the README there. On Windows
   spacexr's `MulticoreParam` gives 1 worker; a `BPPARAM` argument in
   spacexr would fix it, and Vince is raising that with its authors.
+
+- **Stores on OSN** (`BiocXenZarr/` in `bir190004-bucket01`), each with a
+  getter built on `cachedZarrStore()`: download once into BiocFileCache,
+  MD5 checked before caching, unzipped beside the zip. `xenpancStore()`
+  (`xen2panc.zarr.zip`); `her2posStore()` (`her2posbrcaXZarr.zip`, 3.7 GB,
+  with images; added 2026-12-28, provenance partly inferred, see
+  `inst/scripts/make-her2pos-store.md`). XZBREAST5K is not yet on OSN;
+  write its getter only once it is, so no getter points at a 404.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.
