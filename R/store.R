@@ -171,6 +171,40 @@ her2posStore <- function(bfc = NULL, force = FALSE)
                     md5 = "ec78ac4ebcbf8afb837767300229130a",
                     bfc = bfc, force = force)
 
+#' The Xenium Prime 5K breast cancer store
+#'
+#' Returns the path of `XZBREAST5K.zarr`, a SpatialData Zarr store made
+#' from 10x Genomics' Xenium Prime FFPE human breast cancer dataset
+#' (Xenium Onboard Analysis 3.0.0): 5,101 genes (5,001 predesigned, 100
+#' custom), 699,110 cells, 109.4 million transcripts. The store has no
+#' images: they were left out of the conversion to keep it within memory.
+#' The first call downloads a 2.2 GB zip from the Open Storage Network (no
+#' egress charge) into the BiocFileCache, checks its MD5 and unzips it
+#' there, needing about 5.2 GB in total; later calls return the cached
+#' path.
+#'
+#' Counts are in assay `"X"` of `table()` and coordinates in its
+#' reducedDim `"spatial"`, as for [xenpancStore()]. `colData` column
+#' `segmentation_method` records how each cell was segmented: by interior
+#' stain (18S) for 555,829 cells, by boundary stain (ATP1A1, CD45,
+#' E-cadherin) for 100,621, and by 5 µm nucleus expansion for 42,660.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the unzipped `XZBREAST5K.zarr`.
+#' @seealso `inst/scripts/make-XZBREAST5K.md` for how the store was made;
+#'   `inst/scripts/timing/` for timing RCTD on it.
+#' @examples
+#' \dontrun{
+#' ## 2.2 GB download on first use
+#' sd <- spatialdataR::readSpatialData(xzbreast5kStore())
+#' }
+#' @export
+xzbreast5kStore <- function(bfc = NULL, force = FALSE)
+    cachedZarrStore(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/xzbr5k.zip"),
+                    md5 = "a8214593fb2c7e6ac8b5d7ff77cd308b",
+                    bfc = bfc, force = force)
+
 #' The single-cell reference used in the xenpanc vignette
 #'
 #' Returns the path of `FullAtlas_3k_Geosketch.rds`, a Seurat object of 3,000

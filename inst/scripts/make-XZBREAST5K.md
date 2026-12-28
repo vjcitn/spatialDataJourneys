@@ -1,16 +1,18 @@
 # Provenance of the `XZBREAST5K` store
 
 `XZBREAST5K.zarr` is a SpatialData Zarr store holding a 10x Genomics Xenium
-Prime 5K section of FFPE human breast cancer. It is not distributed with
-the package, and no getter retrieves it yet.
+Prime 5K section of FFPE human breast cancer. `xzbreast5kStore()`
+retrieves it.
 
 ## Distribution
 
-Not yet published. A zip of the store exists, with `XZBREAST5K.zarr/` as
-the archive's single top-level directory:
+On the Open Storage Network, as a zip with `XZBREAST5K.zarr/` as the
+archive's single top-level directory:
 
 | | |
 |---|---|
+| URL | `https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/xzbr5k.zip` |
+| Uploaded | 2026-12-28 |
 | File | `xzbr5k.zip` |
 | Size | 2,178,144,443 bytes |
 | MD5 | `a8214593fb2c7e6ac8b5d7ff77cd308b` (computed locally on 2026-12-28) |
@@ -20,8 +22,8 @@ the archive's single top-level directory:
 On 2026-12-28 its members were compared with the unzipped store: the same
 745 files at the same sizes.
 
-If it is placed on the Open Storage Network, as `XZARR` was (see
-`make-XZARR.md`), record the URL and the object's MD5 here.
+The object OSN serves has the same size, and its `x-amz-meta-md5chksum`
+header (base64 `qCFFk/ssfmrItdf/d80wiw==`) decodes to the same MD5.
 
 ## Source
 
@@ -48,16 +50,67 @@ done
 ```
 
 The bundle's MD5 was computed on the download host (`md5sum`), but the
-value was not kept, and the record does not show whether it was compared
-with the checksum on the 10x page. The bundle was then unzipped and
-deleted, so it cannot be checked again. The evidence that it was intact is
-indirect: the unzip and the conversion both finished without error. When
-reproducing, compare the MD5 with the 10x page before unzipping:
+value was not kept, and the bundle was then unzipped and deleted.
+
+On 2026-12-28 the bundle was downloaded again, to a Jetstream2 host, for
+its metadata:
+
+| | |
+|---|---|
+| Size | 40,984,132,655 bytes |
+| MD5 | `e24cad0528175deb5363985f885f1682` |
+| S3 `Last-Modified` | 2024-10-22 17:52:59 GMT |
+| S3 `ETag` | `55da97865b7245cf20af1930111ad938-4886` (multipart, not an MD5) |
+
+The size equals the `Content-Length` the URL serves. Since the object has
+not changed since 2024-10-22, the bundle the store was converted from in
+December 2026 was this same object, provided that download was complete.
+That proviso is still checked only indirectly: the unzip and the
+conversion both finished without error. When reproducing, compare the MD5
+with the value above before unzipping:
 
 ```sh
 md5sum Xenium_Prime_Breast_Cancer_FFPE_outs.zip
 unzip -q Xenium_Prime_Breast_Cancer_FFPE_outs.zip -d <Xenium output directory>
 ```
+
+### Bundle contents
+
+`unzip -l` of the 2026-12-28 download: 25 entries (24 files and the
+`morphology_focus/` directory), 41,189,229,272 bytes uncompressed, all
+dated 2024-10-18 21:17-21:20. Sizes in GB (10^9 bytes):
+
+| file | GB | in the store? |
+|---|---:|---|
+| `morphology.ome.tif` | 24.56 | no (z-stack) |
+| `transcripts.zarr.zip` | 3.77 | no (Xenium Explorer format) |
+| `morphology_focus/morphology_focus_0001.ome.tif` | 2.65 | no |
+| `morphology_focus/morphology_focus_0003.ome.tif` | 2.17 | no |
+| `morphology_focus/morphology_focus_0000.ome.tif` | 2.12 | no |
+| `morphology_focus/morphology_focus_0002.ome.tif` | 1.71 | no |
+| `transcripts.parquet` | 1.66 | yes, as `points/transcripts` |
+| `aux_outputs.tar.gz` | 0.70 | no |
+| `cells.zarr.zip` | 0.66 | no (Xenium Explorer format) |
+| `cell_feature_matrix.tar.gz` | 0.28 | same matrix as the `.h5`, in MEX form |
+| `cell_boundaries.csv.gz` | 0.17 | same as the `.parquet` |
+| `cell_feature_matrix.zarr.zip` | 0.16 | no (Xenium Explorer format) |
+| `nucleus_boundaries.csv.gz` | 0.16 | same as the `.parquet` |
+| `analysis.tar.gz` | 0.13 | no |
+| `cell_feature_matrix.h5` | 0.09 | yes, as the table |
+| `cell_boundaries.parquet` | 0.06 | yes, as `shapes/cell_boundaries` |
+| `nucleus_boundaries.parquet` | 0.05 | yes, as `shapes/nucleus_boundaries` |
+| `cells.csv.gz` | 0.04 | same as `cells.parquet` |
+| `analysis_summary.html` | 0.015 | no |
+| `cells.parquet` | 0.014 | yes, as the table's `obs` |
+| `analysis.zarr.zip` | 0.006 | no (Xenium Explorer format) |
+| `gene_panel.json` | 0.005 | no |
+| `metrics_summary.csv` | 2,220 bytes | no |
+| `experiment.xenium` | 2,883 bytes | no |
+
+The four `morphology_focus` files, 8.66 GB together, are the images the
+conversion left out. They hold the channels segmentation used: DAPI and
+the boundary and interior stains. Which channel each file holds is in its
+OME-XML header; that was not read here.
 
 The bundle's `experiment.xenium` (run name, panel, instrument and analysis
 versions, UUIDs) was not read before the bundle was deleted, and the
@@ -146,9 +199,15 @@ The `obs` columns are `cell_id`, `transcript_counts`,
 `deprecated_codeword_counts`, `total_counts`, `cell_area`,
 `nucleus_area`, `nucleus_count`, `segmentation_method`, `region`,
 `z_level` and `cell_labels`. Compared with `XZARR`, `genomic_control_counts`
-and `segmentation_method` are new. Every cell was segmented by boundary
-stain (ATP1A1, CD45 and E-Cadherin), so outlines are membrane-based rather
-than expanded nuclei.
+and `segmentation_method` are new. It records three methods:
+
+| `segmentation_method` | cells |
+|---|---:|
+| Segmented by interior stain (18S) | 555,829 |
+| Segmented by boundary stain (ATP1A1+CD45+E-Cadherin) | 100,621 |
+| Segmented by nucleus expansion of 5.0µm | 42,660 |
+
+So 94% of outlines come from a stain rather than from expanded nuclei.
 
 The table holds 71,568,330 counts. Its cells are shallow:
 
@@ -188,7 +247,8 @@ and are not affected in either version.
 
 ## Not yet recorded
 
-- The bundle's MD5, and the value listed on the 10x page.
+- A checksum published by 10x, if the dataset page lists one, to compare
+  with the MD5 above.
 - The fields of the bundle's `experiment.xenium` (run and panel names,
   instrument and analysis versions, UUIDs).
 - The dataset page's exact title and licence terms.

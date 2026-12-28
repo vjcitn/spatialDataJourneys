@@ -18,7 +18,8 @@ set the power plan by hand.
 
 ## Results: Xenium Prime 5K breast section (XZBREAST5K)
 
-The store and its provenance are described in `../make-XZBREAST5K.md`.
+`xzbreast5kStore()` retrieves the store; its provenance is in
+`../make-XZBREAST5K.md`.
 Reference: Wu et al. (2021) `celltype_major`, 9 types, restricted to the
 5,021 panel genes Wu has. Tile: the 10,000 cells nearest the median
 position, a square 1,037 µm across. `ref_UMI_min = 25`, other parameters
