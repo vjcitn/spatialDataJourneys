@@ -198,7 +198,17 @@ both, so `section_view.py` can show the stain under the calls.
    2026-12-28: JPEG 2000, 1024 x 1024 tiles, 9 levels, one channel per
    file (DAPI, boundary, interior RNA, interior protein). See
    `make-XZBREAST5K.md`.
-4. Peak memory of the image-only conversion on the 125 GB machine.
+4. ~~Peak memory of the image-only conversion.~~ Answered in part
+   2026-12-28: `inst/scripts/images/focus-to-zarr.py` copies 10x's own
+   pyramid level by level, one TIFF tile per output chunk, instead of
+   letting spatialdata downsample from level 0. On the HER2+ Rep1 focus
+   image (1 channel, 25,778 x 35,416, 8 levels) at 4 workers it took
+   22 s with peak RSS 0.45 GB, and the pixels are identical to the TIFF's
+   at every level checked. Memory follows the worker count, not the image
+   size, so the 5K focus images should fit well inside 16 GB. This has
+   not yet been measured on them. The output is lossless zstd, about
+   twice the JPEG 2000 size: 1.3 GB from 0.65 GB on Rep1, so about
+   log10 B 10.25 for the 5K section.
 5. Whether spatialdata 0.9 writes sharded arrays, and whether the
    result opens in Rarr.
 
