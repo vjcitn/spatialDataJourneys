@@ -198,17 +198,31 @@ both, so `section_view.py` can show the stain under the calls.
    2026-12-28: JPEG 2000, 1024 x 1024 tiles, 9 levels, one channel per
    file (DAPI, boundary, interior RNA, interior protein). See
    `make-XZBREAST5K.md`.
-4. ~~Peak memory of the image-only conversion.~~ Answered in part
-   2026-12-28: `inst/scripts/images/focus-to-zarr.py` copies 10x's own
-   pyramid level by level, one TIFF tile per output chunk, instead of
-   letting spatialdata downsample from level 0. On the HER2+ Rep1 focus
-   image (1 channel, 25,778 x 35,416, 8 levels) at 4 workers it took
-   22 s with peak RSS 0.45 GB, and the pixels are identical to the TIFF's
-   at every level checked. Memory follows the worker count, not the image
-   size, so the 5K focus images should fit well inside 16 GB. This has
-   not yet been measured on them. The output is lossless zstd, about
-   twice the JPEG 2000 size: 1.3 GB from 0.65 GB on Rep1, so about
-   log10 B 10.25 for the 5K section.
+4. ~~Peak memory of the image-only conversion.~~ Answered 2026-12-28.
+   `inst/scripts/images/focus-to-zarr.py` copies 10x's own pyramid level
+   by level, one TIFF tile per output chunk, instead of letting
+   spatialdata downsample from level 0. Peak memory follows the worker
+   count, not the image size:
+
+   | input | pixels | workers | wall time | peak RSS | output |
+   |---|---|---|---|---|---|
+   | HER2+ Rep1 focus (laptop) | 1 x 25,778 x 35,416, 8 levels | 4 | 22 s | 0.45 GB | 1.3 GB |
+   | 5K focus (Jetstream2 VM) | 4 x 51,265 x 74,945, 9 levels | 4 | 27.7 min | 0.46 GB | log10 B 10.29, 18,243 files |
+
+   The 5K tiling gives 20,332 chunks over all levels and channels. About
+   2,100 were not written, presumably because they are all zero: by
+   default, Zarr 3 omits a chunk that holds only the fill value, and
+   readers return the fill value for it. That count bears on the
+   object-count cost of an upload to OSN or R2, and on open question 5
+   (sharding).
+
+   On Rep1 the pixels are identical to the TIFF's at every level checked,
+   and spatialdataR `readImage()` reads all levels. The output is
+   lossless zstd, about twice the JPEG 2000 size. On the VM the job
+   averaged 1.14 cores of the 4 workers, against 3.7 on the laptop, so
+   it was held back by something other than CPU: disk throughput or a
+   lock in tifffile's multi-file reader. Not yet diagnosed. 16 GB is
+   ample either way.
 5. Whether spatialdata 0.9 writes sharded arrays, and whether the
    result opens in Rarr.
 
