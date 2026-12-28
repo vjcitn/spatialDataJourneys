@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.18.
+Started 2026-12-10. Version 0.0.19.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -334,6 +334,17 @@ OSN, never in the package.
   (`xzbr5k.zip`, 2.2 GB, no images; added 2026-12-28, see
   `inst/scripts/make-XZBREAST5K.md`). Write a getter only once its file is
   on OSN, so no getter points at a 404.
+  - New stores from a Xenium outs zip: `inst/scripts/stores/xenium-to-store.R`
+    (env var `SDJ_SDIO_PY`, a Python with spatialdata-io). It checks the
+    store against the bundle, zips it and writes `provenance.json` / `.md`
+    for the recipe. Rebuilding Rep1 with it on 2026-12-28 reproduced
+    `her2posStore()`'s table exactly. Next: HER2+ Rep2 (GEO GSM7780154).
+  - Xenium 1.0.1's `transcripts.parquet` (fastparquet 1.0.0) has a footer
+    row total of 1,000,000; its row groups hold 42,638,083. R arrow's
+    `nrow()` trusts the footer; sum the row groups instead.
+  - The user's R profile sets `options(error = recover)`, under which
+    Rscript continues past `stop()`. Scripts set `options(error = ...)`
+    to quit.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.
