@@ -39,7 +39,15 @@ print.sdjParams <- function(x, ...) {
 #' \code{max_cores = 2} because memory scales with cells per fork, not
 #' with the number of forks: eight workers on tiles of around 10,000 cells
 #' each reached 25 GB resident and began thrashing, while two workers
-#' peaked at 2 GB and finished in 2.6 minutes per tile.
+#' peaked at 2 GB and finished in 2.6 minutes per tile. The right value is
+#' specific to the machine, the panel and the tile size: on a 5,101-gene
+#' panel, four workers fitted a 10,000-cell tile 2.5 times faster than
+#' one, and peaked at 7.8 GB over the five processes. Measure it with
+#' \code{\link{rctdTiming}} before a long fit.
+#'
+#' On Windows, \code{max_cores} above 1 currently gives one worker: the
+#' Bioconductor spacexr parallelises with \code{BiocParallel::MulticoreParam},
+#' which cannot fork there and falls back to serial evaluation.
 #'
 #' \code{ref_UMI_min} has no safe default, because the right value depends
 #' on how much of the reference the panel covers. Check it with

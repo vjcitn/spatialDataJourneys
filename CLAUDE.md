@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.9.
+Started 2026-12-10. Version 0.0.10.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -120,9 +120,10 @@ Started 2026-12-10. Version 0.0.9.
 
 ## State of the code
 
-All files parse and all definitions load. On 2026-12-25, `devtools::test()`
-ran 151 expectations and all passed: `test-ontology.R` 46, `test-params.R`
-42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16. With
+All files parse and all definitions load. On 2026-12-28, `devtools::test()`
+ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
+42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16,
+`test-timing.R` 12. With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 
@@ -297,6 +298,17 @@ OSN, never in the package.
     needs no subset: only `build_cl_markers.R` reads it. Not yet done:
     examples and the vignette still use the full `cl.db`, and there is no
     CI workflow.
+
+- **Throughput: `rctdTiming()` (`R/timing.R`, added 2026-12-28).** One
+  tile per worker count, each in a new R process (callr), memory of the
+  process tree sampled from outside with ps, so forked workers count; both
+  CRAN, portable to Windows. It returns a data.frame; it changes no object,
+  so it records no `.step()`. Children use the INSTALLED package. Every
+  child starts from the caller's `.Random.seed` (copied, never seeded), so
+  `calls_agree` is meaningful. `inst/scripts/timing/time-tile.R` drives it
+  from a store; results on XZBREAST5K are in the README there. On Windows
+  spacexr's `MulticoreParam` gives 1 worker; a `BPPARAM` argument in
+  spacexr would fix it, and Vince is raising that with its authors.
 
 See `NOTES-pdac-section.md` for the sample-specific findings that motivated
 the QC functions, including the CEACAM8 cross-reactivity characterization.
