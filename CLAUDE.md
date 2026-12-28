@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.17.
+Started 2026-12-10. Version 0.0.18.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -316,9 +316,11 @@ OSN, never in the package.
   joined at read time to a local core store through a manifest, since the
   format has no store-to-store reference. Remote reads tested on
   2026-12-28 with `BiocXenZarr/test/rep1_focus_l2.zarr`. Rarr and
-  `ZarrArray()` read HTTPS URLs. spatialdataR `readImage()` fails only
-  on `list.files()` in `.validate_multiscales_paths()`; patched, it
-  reads and joins with `image<-`. Python spatialdata 0.9.0's
+  `ZarrArray()` read HTTPS URLs. Devel spatialdataR (after #296, Rarr
+  >= 2.3.11) reads the store over HTTPS as is, `readSpatialData()` and
+  `readImage()` alike, and joins the image with `image<-`; no upstream
+  change is needed. 1.0.0 / 0.99.36 cannot (`list.files()` in
+  `.validate_multiscales_paths()`). Python spatialdata 0.9.0's
   `read_zarr()` refuses remote stores, but its private
   `_read_multiscale()` reads the element. 7 open questions; write no
   code from it until they are settled.

@@ -79,10 +79,11 @@ What argues against, or needs care:
   share `global`. Nothing enforces it; a check at join time must.
 - **No single file to hand someone.** Sharing an analysis then means
   sharing a core store plus a pointer, and the pointer must not rot.
-- **spatialdataR reads local stores only.** `readSpatialData()` lists
-  directories with `list.dirs()`, and `readImage()` opens levels with
-  `ZarrArray(path)`. Whether `readImage()` accepts an S3 URL, through
-  Rarr and ZarrArray, is untested. This is the first thing to find out.
+- **Remote reading needs current software.** spatialdataR 1.0.0 /
+  0.99.36 reads local stores only. Devel (after #296, 2026-12-05, with
+  Rarr >= 2.3.11) reads a remote store over HTTPS. Python spatialdata
+  0.9.0's `read_zarr()` refuses remote stores. See "What to find out",
+  item 1.
 - **Many objects.** The 5K focus image is 51,265 x 74,945 pixels per
   channel. Unsharded, at 1024 x 1024 chunks, level 0 of one channel is
   3,774 objects, 5,083 over all 9 levels, and 20,332 for the four
@@ -182,9 +183,14 @@ S3) or a local chunk cache keyed by URL. BiocFileCache is file-level
 and fits the core zip, not image chunks. Whether to offer a "mirror"
 that downloads the whole image store once is open question 4.
 
+This needs devel spatialdataR (see item 1 below); with 1.0.0 the
+function would have to open each level with `ZarrArray()` itself.
+
 Python gets the same manifest and a short function in
-`inst/scripts/viz/` that does the join with `spatialdata.read_zarr()` on
-both, so `section_view.py` can show the stain under the calls.
+`inst/scripts/viz/` that does the join, so `section_view.py` can show
+the stain under the calls. In spatialdata 0.9.0 that means
+`read_zarr()` on the core store and the private `_read_multiscale()` on
+the remote element, since `read_zarr()` refuses remote stores.
 
 ## What to find out before deciding
 
@@ -199,21 +205,27 @@ both, so `section_view.py` can show the stain under the calls.
      with an anonymous paws client failed with "no metadata files"; that
      client configuration was not explored further, since HTTPS works.
      `ZarrArray()` also reads an HTTPS level directly.
-   - **spatialdataR 0.99.36:**
+   - **spatialdataR devel** (GitHub HelenaLC/spatialdataR at
+     `5d68fd0`, Rarr 2.3.17) reads the store over HTTPS with no change:
+     - `readSpatialData(url)` finds the image element;
+     - `readImage()` returns all 6 levels and the transform, both
+       identical to the local copy's;
+     - a level-0 tile is identical to the local copy;
+     - `image(sd, "remote_focus") <- im` joins it to a local object.
+
+     The fix is "Fix reading on S3" (#296, 2026-12-05):
+     `.validate_multiscales_paths()` checks each level through Rarr's
+     S3 client, which parses the OSN HTTPS URL into bucket and key. No
+     upstream change is needed.
+   - **spatialdataR 0.99.36** (the installed release-era build), for the
+     record:
      - `readSpatialData(url)` silently returns an empty object, since it
-       finds elements with `list.dirs()`.
-     - `readImage(url)` stops with "metadata does not match the names of
-       Zarr arrays". The cause is one line:
-       `.validate_multiscales_paths()` checks the level paths against
-       `list.files()`.
-     - With that function patched in the session to check each level's
-       `zarr.json` for a URL, `readImage()` works. Every level and the
-       transform come through, a level-0 tile is identical to the local
-       copy, and `image(sd, "remote_focus") <- im` joins it to a local
-       object.
-     - So the smallest upstream change is to that function.
-       `readSpatialData()` on a whole remote store needs a manifest or
-       consolidated metadata in place of directory listing.
+       finds elements with `list.dirs()`;
+     - `readImage(url)` stops with "metadata does not match the names
+       of Zarr arrays", since its `.validate_multiscales_paths()`
+       checks the level paths with `list.files()`;
+     - with that function patched in the session, `readImage()` reads
+       the element and `image<-` joins it.
    - **Python spatialdata 0.9.0:**
      - `read_zarr()` rejects remote stores. A URL string or UPath fails
        in `_resolve_zarr_store()` (`FsspecStore` is given `fs` twice). A
@@ -232,9 +244,9 @@ both, so `section_view.py` can show the stain under the calls.
 
    | reader | operation | time |
    |---|---|---|
-   | spatialdataR (patched) | `readImage()`, metadata of all 6 levels | 1.8 s |
+   | spatialdataR (0.99.36 patched; devel the same) | `readImage()`, metadata of all 6 levels | 1.8 s |
    | spatialdataR | whole coarsest level, 201 x 276 | 0.2 s |
-   | spatialdataR | one 1024 x 1024 chunk at scale0 | 0.7 s |
+   | spatialdataR | one 1024 x 1024 chunk at scale0 | 0.7 s (devel 0.5 s) |
    | spatialdataR | 2048 x 2048 (4 chunks) at scale0 | 1.5 s |
    | Python | `_read_multiscale()`, metadata | 0.4 s |
    | Python | one 1024 x 1024 chunk at scale0 | 0.26 s |
