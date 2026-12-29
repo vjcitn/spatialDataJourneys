@@ -3,4 +3,4 @@ xenpanc_geosketch,"PDAC atlas training set, 3,000-cell geosketch","Oh et al. 202
 flex,"10x Flex single-cell, same tissue block as the HER2+ Xenium section","Janesick et al. 2023, PMID 38114474",UBERON:0001911,,17,,,HER2+ Xenium FFPE Human Breast Cancer Rep1
 wu,Wu breast cancer atlas celltype_major,"Wu et al. 2021, PMID 34493872",UBERON:0001911,celltype_major,9,,,HER2+ Xenium FFPE Human Breast Cancer Rep1
 wu_minor,"Wu breast cancer atlas celltype_minor, same cells as wu","Wu et al. 2021, PMID 34493872",UBERON:0001911,celltype_minor,29,wu_minor,,HER2+ Xenium FFPE Human Breast Cancer Rep1
-wu_5k,"Wu breast cancer atlas celltype_major, restricted to the 5,021 XZBREAST5K panel genes it has (105 renamed); built by inst/scripts/references/build_wu_5k.R","Wu et al. 2021, PMID 34493872",UBERON:0001911,celltype_major,9,,,Xenium Prime 5K breast section (XZBREAST5K)
+wu_5k,"Wu breast cancer atlas celltype_major, restricted to the 5,021 XZBREAST5K panel genes it has (105 renamed); built by inst/scripts/references/build_wu_5k.R","Wu et al. 2021, PMID 34493872",UBERON:0001911,celltype_major,9,,xzbreast5kReference,Xenium Prime 5K breast section (XZBREAST5K)

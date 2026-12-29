@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.21.
+Started 2026-12-10. Version 0.0.22.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -198,7 +198,8 @@ OSN, never in the package.
   (backlog of 16 cleared 2026-12-25), each under 1 s, except:
   - `rctdSplitTiled`, a ~20 s toy fit in `\donttest{}`;
   - `cachedZarrStore`, the `xenpanc*` getters, `her2posStore`,
-    `her2posRep2Store` and `xzbreast5kStore`, in `\dontrun{}`, since
+    `her2posRep2Store`, `xzbreast5kStore`, `xzbreast5kReference` and
+    `xzbreast5kResult`, in `\dontrun{}`, since
     each downloads hundreds of MB or more.
   `cellTypeQC` and `purificationAudit` start from
   `inst/extdata/toy/toy_fit.rds` (40 KB): 3 simulated types, 300 cells,
@@ -331,8 +332,9 @@ OSN, never in the package.
 - **5K result: `inst/scripts/make-xzbreast5k-result.md`.** This is the
   whole XZBREAST5K section fitted against `ref_wu_5k.rds` (built by
   `inst/scripts/references/build_wu_5k.R`): 539,851 of 699,110 cells
-  fitted. It is not yet on OSN, so there is no getter; add one once the
-  files are uploaded. Linux timings are in `inst/scripts/timing/README.md`.
+  fitted. Both are on OSN, with getters `xzbreast5kResult()` and
+  `xzbreast5kReference()` (added 2026-12-29). Linux timings are in
+  `inst/scripts/timing/README.md`.
 
 - **Remote image stores: `inst/ADRs/remote-image-stores.md` (Proposed,
   2026-12-28).** Images in their own SpatialData store on S3 (OSN or R2),

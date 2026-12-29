@@ -297,3 +297,71 @@ xenpancResult <- function(bfc = NULL, force = FALSE) {
                     md5 = "13a0a7ae9d8eeb83400c1212b36d4202",
                     bfc = bfc, force = force)
 }
+
+#' The Wu breast atlas reference restricted to the 5K breast panel
+#'
+#' Returns the path of `ref_wu_5k.rds`, a reference from
+#' [cellTypeReference()]: Wu et al. (2021) `celltype_major`, 9 types,
+#' 100,064 cells, restricted to the 5,021 genes of the Xenium Prime 5K
+#' breast panel ([xzbreast5kStore()]) that Wu has, 105 of them after
+#' renaming older symbols. It is the reference [xzbreast5kResult()] was
+#' fitted against. The first call downloads it (84 MB) from the Open
+#' Storage Network into the BiocFileCache and checks its MD5; later calls
+#' return the cached path.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the cached `.rds` file.
+#' @seealso `inst/scripts/references/build_wu_5k.R`, which built it, and
+#'   `inst/scripts/make-xzbreast5k-result.md`.
+#' @examples
+#' \dontrun{
+#' ## downloads 84 MB on first use
+#' ref <- readRDS(xzbreast5kReference())
+#' }
+#' @export
+xzbreast5kReference <- function(bfc = NULL, force = FALSE) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    .needPkg("BiocFileCache", "cache the downloaded reference")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/ref_wu_5k.rds"),
+                    md5 = "da0945b0172e76621c6d426f70f55b09",
+                    bfc = bfc, force = force)
+}
+
+#' The fitted result for the whole 5K breast section
+#'
+#' Returns the path of `xzbreast5k_wu_major_0.0.20.rds`, the object
+#' [rctdSplitTiled()] returned for the whole Xenium Prime 5K breast section
+#' ([xzbreast5kStore()]) against [xzbreast5kReference()]. It is a
+#' `SingleCellExperiment` of 5,021 genes by 539,851 fitted cells (of
+#' 699,110), with the `X` and `purified` assays, the RCTD and SPLIT
+#' results in `colData`, and the per-tile diagnostics and journey in
+#' `metadata`. The fit took 2 h 37 min on 16 cores. The first call
+#' downloads it (206 MB) from the Open Storage Network into the
+#' BiocFileCache and checks its MD5; later calls return the cached path.
+#'
+#' RCTD is not deterministic. This is one run, made with
+#' `set.seed(20261228)` before the call. A re-fit with that seed and the
+#' same software should reproduce it.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the cached `.rds` file.
+#' @seealso `inst/scripts/make-xzbreast5k-result.md` for how the result was
+#'   made, and the R session that made it, beside it on OSN as
+#'   `xzbreast5k_wu_major_0.0.20_session.txt`.
+#' @examples
+#' \dontrun{
+#' ## downloads 206 MB on first use
+#' res <- readRDS(xzbreast5kResult())
+#' }
+#' @export
+xzbreast5kResult <- function(bfc = NULL, force = FALSE) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    .needPkg("BiocFileCache", "cache the downloaded result")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/xzbreast5k_wu_major_0.0.20.rds"),
+                    md5 = "8361a4acfc9738c6e0f9a6a364fd78cc",
+                    bfc = bfc, force = force)
+}

@@ -8,23 +8,25 @@ package.
 
 ## Distribution
 
-**Pending upload.** The intended location is the Open Storage Network,
-beside the store:
+On the Open Storage Network, beside the store, where downloads carry no
+egress charge. `xzbreast5kResult()` and `xzbreast5kReference()` retrieve
+the result and the reference into the BiocFileCache, checking MD5s.
 
-`https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/xzbreast5k_wu_major_0.0.20.rds`
-
-with the R session that wrote it,
-`xzbreast5k_wu_major_0.0.20_session.txt`, and the reference it was
-fitted against, `ref_wu_5k.rds`.
+- <https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/xzbreast5k_wu_major_0.0.20.rds>
+- <https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/xzbreast5k_wu_major_0.0.20_session.txt>,
+  the R session that wrote it
+- <https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/ref_wu_5k.rds>,
+  the reference it was fitted against
 
 | file | size | MD5 |
 |---|---:|---|
 | `xzbreast5k_wu_major_0.0.20.rds` | 205,973,309 bytes | `8361a4acfc9738c6e0f9a6a364fd78cc` |
+| `xzbreast5k_wu_major_0.0.20_session.txt` | 4,187 bytes | `5774e733c01899e7521a5802859667fe` |
 | `ref_wu_5k.rds` | 84,226,372 bytes | `da0945b0172e76621c6d426f70f55b09` |
 
-Once the files are on OSN, add the upload date and check OSN's
-`x-amz-meta-md5chksum` against these MD5s. Only then write a getter for
-the result.
+Uploaded 2026-12-29. These were single-part uploads, so OSN's `ETag` is
+the MD5. All three ETags match the table, and so do fresh downloads.
+There is no `x-amz-meta-md5chksum` on these objects.
 
 The version in the file name is the package version that wrote it. A
 result made by a later version, or with another reference, goes under a
@@ -49,7 +51,8 @@ transcriptome.
 
 At `ref_UMI_min = 25`, 100,054 of the 100,064 cells remain and the
 smallest of the 9 types is B-cells, with 3,203 cells. RCTD then caps each
-type at 10,000 cells, so it uses 60,351.
+type at 10,000 cells, so it uses 60,351. Only two types are over the cap:
+T-cells (35,214) and Cancer Epithelial (24,489).
 
 ## The fit
 
