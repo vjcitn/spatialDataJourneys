@@ -113,7 +113,11 @@ type has more than 10,000 cells, \code{createRctd} (spacexr's
 then fitted against its own random subset of the reference, so its
 profiles and DE genes differ a little from the next tile's. With the
 Wu breast atlas, 100,064 cells in 9 types, 60,351 cells are kept per
-tile. This function does not
+tile. \code{rctdParams(downsample = "once")} draws the subsample a
+single time instead, before the first tile, so that every tile shares
+it; the kept cells are then in \code{metadata(x)$ref_cells_kept}. Or
+raise \code{ref_n_cells_max} above the largest type to keep every cell.
+This function does not
 set a seed. To reproduce a result, call \code{set.seed()} immediately
 before \code{rctdSplitTiled()}; the seed then belongs in your script,
 next to the call.

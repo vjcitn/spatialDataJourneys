@@ -96,10 +96,43 @@
 ## counts and coordinates of the section, the reference counts and labels
 ## (restricted to the shared genes), the tiling specification, the RCTD
 ## parameters and the depth floors derived from the data.
+## Parameters added after cache entries existed. At their defaults they
+## are left out of the key, so a fit cached by an earlier version, which
+## behaved as these defaults do, is still found.
+.rctdLaterParams <- list(ref_n_cells_max = 10000L, downsample = "per_tile")
+.rctdKeyParams <- function(rctd) {
+    later <- intersect(names(.rctdLaterParams), names(rctd))
+    at_default <- vapply(later, function(k)
+        identical(rctd[[k]], .rctdLaterParams[[k]]), logical(1))
+    if (!all(at_default)) return(rctd)
+    keep <- setdiff(names(rctd), later)
+    d <- attr(rctd, "defaults")
+    .mkParams(unclass(rctd)[keep], d[setdiff(names(d), later)], class(rctd)[1])
+}
+
+## The "once" reference subsample: the ref_UMI_min filter createRctd
+## applies, then at most n_max cells of each type, drawn as spacexr's
+## maybeDownsample draws them (types in level order, sample() without
+## replacement), but a single time for the whole fit.
+.downsampleOnce <- function(ref_counts, labels, ref_UMI_min, n_max) {
+    ok <- which(Matrix::colSums(ref_counts) >= ref_UMI_min)
+    lab <- droplevels(labels[ok])
+    if (!length(ok) || max(table(lab)) <= n_max)
+        return(list(cells = colnames(ref_counts)[ok], sampled = FALSE))
+    lv <- levels(lab)
+    pick <- vector("list", length(lv))
+    for (i in seq_along(lv)) {
+        w <- ok[lab == lv[i]]
+        pick[[i]] <- if (length(w) > n_max) w[sample.int(length(w), n_max)] else w
+    }
+    list(cells = colnames(ref_counts)[unlist(pick, use.names = FALSE)],
+         sampled = TRUE)
+}
+
 .rctdKey <- function(counts, xy, ref_counts, labels, tiles, rctd, umi, umis)
     paste0("rctd_", .hashKey(list(counts = counts, xy = xy,
                                   ref_counts = ref_counts, labels = labels,
-                                  tiles = tiles, rctd = rctd,
+                                  tiles = tiles, rctd = .rctdKeyParams(rctd),
                                   UMI_min = umi, UMI_min_sigma = umis)))
 
 ## Before 0.0.4 the grid, tiles and pooled fit were written to the top of
@@ -289,7 +322,11 @@
 #' then fitted against its own random subset of the reference, so its
 #' profiles and DE genes differ a little from the next tile's. With the
 #' Wu breast atlas, 100,064 cells in 9 types, 60,351 cells are kept per
-#' tile. This function does not
+#' tile. \code{rctdParams(downsample = "once")} draws the subsample a
+#' single time instead, before the first tile, so that every tile shares
+#' it; the kept cells are then in \code{metadata(x)$ref_cells_kept}. Or
+#' raise \code{ref_n_cells_max} above the largest type to keep every cell.
+#' This function does not
 #' set a seed. To reproduce a result, call \code{set.seed()} immediately
 #' before \code{rctdSplitTiled()}; the seed then belongs in your script,
 #' next to the call.
@@ -417,6 +454,40 @@ rctdSplitTiled <- function(x, reference,
     .say(verbose, "%d tiles, %d-%d cells each", length(tl),
          min(lengths(tl)), max(lengths(tl)))
 
+    ## RCTD draws from the caller's random number stream (the sigma
+    ## search samples cells), so each tile saves the stream's state after
+    ## its fit. Resuming past cached tiles restores the state the last of
+    ## them left, which is where an uninterrupted run would stand. Nothing
+    ## here seeds the stream; the caller does that, once, before the call.
+    rng_pending <- NULL        # list(state) from the last cached step read
+
+    ## downsample = "once": one reference subsample for every tile, drawn
+    ## before the first tile and cached with the fit, with the stream's
+    ## state after the draw, like a tile.
+    ds_note <- NULL
+    ds <- NULL
+    if (identical(rctd$downsample, "once")) {
+        fds <- file.path(fcache$dir, "ref_cells.rds")
+        if (cache$resume && file.exists(fds)) {
+            ds <- readRDS(fds)
+            rng_pending <- list(ds$rng_after)
+            .say(verbose, "reference subsample from cache")
+        } else {
+            ds <- .downsampleOnce(refm[g, , drop = FALSE], lab,
+                                  rctd$ref_UMI_min, rctd$ref_n_cells_max)
+            ds$rng_after <- .rngGet()
+            if (cache$resume) .saveAtomic(ds, fds)
+        }
+        ref_se <- ref_se[, ds$cells]
+        ds_tab <- table(droplevels(lab[match(ds$cells, colnames(refm))]))
+        ds_note <- sprintf("reference downsampled once%s: %d cells (%s)",
+            if (ds$sampled) "" else " (no type over the cap, none drawn)",
+            length(ds$cells),
+            paste(sprintf("%s %d", names(ds_tab), as.integer(ds_tab)),
+                  collapse = ", "))
+        .say(verbose, "%s", ds_note)
+    }
+
     nt <- length(tl)
     diag_cells <- integer(nt); diag_create <- numeric(nt)
     diag_run <- numeric(nt); diag_sigma <- numeric(nt); diag_rss <- numeric(nt)
@@ -425,12 +496,6 @@ rctdSplitTiled <- function(x, reference,
     warn_tiles <- vector("list", nt)
     rstate <- vector("list", nt)
     names(rstate) <- names(tl)
-    ## RCTD draws from the caller's random number stream (the sigma
-    ## search samples cells), so each tile saves the stream's state after
-    ## its fit. Resuming past cached tiles restores the state the last of
-    ## them left, which is where an uninterrupted run would stand. Nothing
-    ## here seeds the stream; the caller does that, once, before the call.
-    rng_pending <- NULL        # list(state) from the last cached tile read
     rng_restored <- 0L
     rng_missing <- 0L          # resume points with no saved state
     for (k in seq_len(nt)) {
@@ -481,7 +546,9 @@ rctdSplitTiled <- function(x, reference,
                 require_int = rctd$require_int,
                 UMI_min = umi, UMI_min_sigma = umis,
                 ref_UMI_min = rctd$ref_UMI_min,
-                ref_n_cells_min = rctd$ref_n_cells_min)))[["elapsed"]]
+                ref_n_cells_min = rctd$ref_n_cells_min,
+                ref_n_cells_max = if (is.null(rctd$ref_n_cells_max)) 10000L
+                                  else rctd$ref_n_cells_max)))[["elapsed"]]
         rd <- cw$value
         t2 <- system.time(rw <- .withWarnings(.runWithSigma(rd, rctd)))[["elapsed"]]
         fit <- rw$value
@@ -685,6 +752,7 @@ rctdSplitTiled <- function(x, reference,
                            list(split_warn)))
     rownames(wf) <- NULL
     S4Vectors::metadata(out)$tiles <- tdiag
+    if (!is.null(ds)) S4Vectors::metadata(out)$ref_cells_kept <- ds$cells
     S4Vectors::metadata(out)$warnings <- wf
     S4Vectors::metadata(out)$rctd_tiles <- rstate
     S4Vectors::metadata(out)$reference_journey <- journey(reference)
@@ -696,6 +764,7 @@ rctdSplitTiled <- function(x, reference,
         sprintf("UMI_min=%d UMI_min_sigma=%d (derived=%s)", umi, umis,
                 is.null(rctd$UMI_min)),
         sprintf("rctd cache entry %s", rkey),
+        ds_note,
         sprintf("split: %s", if (isTRUE(split$run)) .fmtParams(split) else "not run"),
         if (!is.null(skey)) sprintf("split cache entry %s", skey),
         if (rng_restored)

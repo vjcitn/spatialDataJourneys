@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.22.
+Started 2026-12-10. Version 0.0.23.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -115,8 +115,14 @@ Started 2026-12-10. Version 0.0.22.
   cells, `createRctd` (`maybeDownsample`, `ref_n_cells_max`) draws 10,000
   of each type per TILE with `sample()` and warns once per tile. Tiles are
   then fitted against different reference subsets (found 2026-12-29 on
-  the 5K fit with Wu, 100,064 cells). Whether to downsample once before
-  tiling is a design question for Vince, not yet settled.
+  the 5K fit with Wu, 100,064 cells). Since 0.0.23 it is an option:
+  `rctdParams(downsample = "once")` draws one subsample before the first
+  tile, as spacexr does (filter by `ref_UMI_min`, then `sample()` per
+  type in level order), caches it in the fit's cache entry with
+  `.Random.seed` after the draw, and records the kept cells in
+  `metadata(x)$ref_cells_kept`. The default stays `"per_tile"`, and at
+  the defaults `ref_n_cells_max` / `downsample` are left out of the RCTD
+  cache key (`.rctdKeyParams()`), so caches from earlier versions resume.
   Restoring a saved `.Random.seed` is fine and wanted: wherever recoverable
   state is cached, save `.Random.seed` with it and restore it on resume, so
   an interrupted run reproduces an uninterrupted one.
@@ -129,7 +135,8 @@ Started 2026-12-10. Version 0.0.22.
 All files parse and all definitions load. On 2026-12-28, `devtools::test()`
 ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
 42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16,
-`test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179). With
+`test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179), and
+`test-downsample.R` brought the total to 200. With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 

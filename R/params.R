@@ -57,6 +57,19 @@ print.sdjParams <- function(x, ...) {
 #' cells at random to choose \code{sigma}. Set a seed before calling
 #' \code{\link{rctdSplitTiled}} to reproduce a result; see its Details.
 #'
+#' \strong{Reference downsampling.} RCTD keeps at most
+#' \code{ref_n_cells_max} cells of each reference type, drawn at random
+#' after the \code{ref_UMI_min} filter. With \code{downsample =
+#' "per_tile"} (the default, and spacexr's own behaviour) \code{createRctd}
+#' draws them afresh in every tile, so tiles are fitted against different
+#' subsets of the reference. With \code{"once"},
+#' \code{\link{rctdSplitTiled}} draws them a single time, from the same
+#' random number stream, before the first tile; every tile then uses the
+#' same cells, and the draw is cached with the fit, so a resumed run uses
+#' it too. Neither applies when no type exceeds \code{ref_n_cells_max}.
+#' Raising \code{ref_n_cells_max} above the largest type avoids sampling
+#' altogether, at the cost of memory and time in \code{createRctd}.
+#'
 #' @param UMI_min,UMI_min_sigma per-cell depth floors for the spatial data.
 #'   \code{NULL} derives them from the observed depth distribution.
 #' @param ref_UMI_min per-cell depth floor for the reference, applied after
@@ -67,22 +80,37 @@ print.sdjParams <- function(x, ...) {
 #'   assigns at most two types per cell and is what single-cell resolution
 #'   platforms want.
 #' @param max_cores workers per tile.
+#' @param ref_n_cells_max most reference cells kept per type; see
+#'   \strong{Reference downsampling}.
+#' @param downsample \code{"per_tile"} or \code{"once"}; see
+#'   \strong{Reference downsampling}.
 #' @return An \code{sdjParams} list.
 #' @examples
 #' p <- rctdParams()
 #' p
 #' ## a starred line differs from the default
 #' rctdParams(ref_UMI_min = 10)
+#' ## one reference subsample shared by every tile
+#' rctdParams(downsample = "once")
 #' @export
 rctdParams <- function(UMI_min = NULL, UMI_min_sigma = NULL,
                        ref_UMI_min = 25, ref_n_cells_min = 10L,
                        require_int = FALSE, rctd_mode = "doublet",
-                       max_cores = 2L) {
+                       max_cores = 2L, ref_n_cells_max = 10000L,
+                       downsample = c("per_tile", "once")) {
+    downsample <- match.arg(downsample)
+    stopifnot(is.numeric(ref_n_cells_max), length(ref_n_cells_max) == 1L,
+              !is.na(ref_n_cells_max), ref_n_cells_max >= 1)
+    ref_n_cells_max <- as.integer(ref_n_cells_max)
     v <- list(UMI_min = UMI_min, UMI_min_sigma = UMI_min_sigma,
               ref_UMI_min = ref_UMI_min, ref_n_cells_min = ref_n_cells_min,
               require_int = require_int, rctd_mode = rctd_mode,
-              max_cores = max_cores)
-    .mkParams(v, formals_defaults(rctdParams), "sdjRctdParams")
+              max_cores = max_cores, ref_n_cells_max = ref_n_cells_max,
+              downsample = downsample)
+    d <- formals_defaults(rctdParams)
+    d$downsample <- d$downsample[1L]     # the match.arg() default
+    d$ref_n_cells_max <- as.integer(d$ref_n_cells_max)
+    .mkParams(v, d, "sdjRctdParams")
 }
 
 #' Parameters for SPLIT purification

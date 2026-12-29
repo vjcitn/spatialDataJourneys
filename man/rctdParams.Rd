@@ -11,7 +11,9 @@ rctdParams(
   ref_n_cells_min = 10L,
   require_int = FALSE,
   rctd_mode = "doublet",
-  max_cores = 2L
+  max_cores = 2L,
+  ref_n_cells_max = 10000L,
+  downsample = c("per_tile", "once")
 )
 }
 \arguments{
@@ -30,6 +32,12 @@ assigns at most two types per cell and is what single-cell resolution
 platforms want.}
 
 \item{max_cores}{workers per tile.}
+
+\item{ref_n_cells_max}{most reference cells kept per type; see
+\strong{Reference downsampling}.}
+
+\item{downsample}{\code{"per_tile"} or \code{"once"}; see
+\strong{Reference downsampling}.}
 }
 \value{
 An \code{sdjParams} list.
@@ -64,10 +72,25 @@ on how much of the reference the panel covers. Check it with
 None of these parameters makes the fit deterministic: RCTD samples
 cells at random to choose \code{sigma}. Set a seed before calling
 \code{\link{rctdSplitTiled}} to reproduce a result; see its Details.
+
+\strong{Reference downsampling.} RCTD keeps at most
+\code{ref_n_cells_max} cells of each reference type, drawn at random
+after the \code{ref_UMI_min} filter. With \code{downsample =
+"per_tile"} (the default, and spacexr's own behaviour) \code{createRctd}
+draws them afresh in every tile, so tiles are fitted against different
+subsets of the reference. With \code{"once"},
+\code{\link{rctdSplitTiled}} draws them a single time, from the same
+random number stream, before the first tile; every tile then uses the
+same cells, and the draw is cached with the fit, so a resumed run uses
+it too. Neither applies when no type exceeds \code{ref_n_cells_max}.
+Raising \code{ref_n_cells_max} above the largest type avoids sampling
+altogether, at the cost of memory and time in \code{createRctd}.
 }
 \examples{
 p <- rctdParams()
 p
 ## a starred line differs from the default
 rctdParams(ref_UMI_min = 10)
+## one reference subsample shared by every tile
+rctdParams(downsample = "once")
 }
