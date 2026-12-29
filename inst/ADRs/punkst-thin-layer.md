@@ -228,7 +228,79 @@ These read existing columns, record no `.step()` and change no object.
    - `tests/testthat/test-punkst.R` (50 expectations) checks this, the
      export and resuming, and is skipped without the binary.
 2. A crop of HER2+ Rep1 (`her2posStore()`): Xenium 1.x conventions,
-   integer `cell_id`.
+   integer `cell_id`. Done 2026-12-29:
+   - the 10,000 cells nearest the section's median (`.centralCells()`),
+     a 1.5 × 1.5 mm window, at the defaults (`h` 12, `K` 12, 4 threads);
+   - 2.26 M transcripts exported in 2 s (3,359 off-panel; 82% in a cell
+     of the crop), 11 s in all, the decode taking 4 s;
+   - every cell decoded, and `punkst_n_tx` equals Xenium's
+     `transcript_counts` cell by cell (correlation 1), so the `int32`
+     `cell_id` and `-1` unassigned map correctly;
+   - median top-factor probability 0.74 (toy: 1.0).
+   
+   Against the Rep1 RCTD fits with the Flex and Wu minor references
+   (`first_type`, rejects apart), most factors are one type:
+   - F0 invasive tumour (FASN, ABCC11; all 959 Flex invasive and
+     proliferating tumour cells);
+   - F1 stroma; F2 LRRC15/POSTN CAFs (Wu myCAF-like);
+   - F3 DCIS, luminal and KRT15+ myoepithelium; F5 macrophages and
+     monocytes; F7 endothelium; F10 B and plasma cells; F11 mast cells
+     (7 of 9).
+   
+   Where the factors cut across the reference:
+   - F4 is T/NK but also takes 129 Flex B cells and the LAMP3+ DCs:
+     dense mixed infiltrates;
+   - F8 is a contractile programme (MYH11, ACTA2), splitting Flex
+     "Myoepi ACTA2+" about evenly with F3 and taking perivascular cells;
+   - F6 (ERBB2 18% of the factor, with POSTN, LUM) and F9 (ERBB2 with
+     CD68, C1QA, CD163) mix tumour transcripts with stroma or
+     macrophages. F6 holds 21% of the crop's ERBB2 and is the top
+     factor of 261 cells Flex calls "Stromal": the tumour–stroma
+     border, where ERBB2 transcripts fall in neighbouring cells;
+   - 426 of the 773 cells Flex rejects have F0 (tumour) on top.
+   
+   So two of 12 factors go to border mixtures, not types: a larger `K`
+   need not give more types (open question 2).
+
+   The whole of Rep1, same day and settings (seed drawn after
+   `set.seed(20261229)`):
+   - 34.4 M transcripts (log10 N = 7.54) exported in 16 s; 2.7 min in all
+     (`pts2tiles` 35 s, `tiles2hex` 6 s, model 13 s, decode 64 s,
+     aggregation and reading the result about 25 s), 2.7 GB peak resident;
+   - 164,734 of 167,780 cells decoded, median top probability 0.76.
+     The decode leaves out molecules that no anchor reaches: 19,384 of
+     the 32.1 M transcripts in cells (0.06%), all from cells in sparse
+     tissue (median transcripts within 12 µm: 160, against 479 for cells
+     that keep all theirs). The 3,046 undecoded cells are nearly empty
+     (median 1 transcript; 38 have 20 or more). Now stated in
+     `punkstFit()`'s `@return`.
+
+   Factors, set against the crop's by cosine of their gene profiles
+   (≥ 0.93 for seven of 12) and against the Flex and Wu (minor mapped to
+   major) fits:
+   - kept from the crop: invasive tumour F0 (ERBB2 47% of the factor),
+     CAFs F2, T and B lymphocytes F3, myeloid F4, endothelium and
+     perivascular F7, plasma cells F10;
+   - new on the whole section: DCIS/luminal F1 (ESR1, SCGB2A1, CEACAM6;
+     Flex DCIS 1 and 2), basal myoepithelium F6 (KRT5, KRT14, KRT6B;
+     Wu "Normal Epithelial"), two further fibroblast programmes F8
+     (SFRP4, DPT) and F9 (CXCL12, PTGDS, with the mast cell genes CPA3,
+     TPSAB1), and adipocytes F11 (ADIPOQ, LEP);
+   - the crop's ERBB2–stroma mixture recurs as F5 (cosine 0.94; ERBB2
+     23%), top for 2,792 cells, 2,002 of them Flex "Stromal". The
+     crop's ERBB2–macrophage factor has no counterpart.
+   - B cells split between F3 (2,565 Flex B cells) and F10 (2,542).
+
+   The border reading of the crop is only partly borne out. Median
+   distance to the nearest cell whose top factor is the tumour factor
+   is 123 µm for F5 cells, against 191 µm for CAF (F2) cells and 102 µm
+   for DCIS (F1) cells. F5 cells are nearer tumour than stroma is, but
+   not adjacent to it. ERBB2 in stroma between tumour nests fits better
+   than spillover from a neighbouring cell.
+
+   Of the cells RCTD rejects, punkst puts most in epithelium: Flex
+   13,346 to F0 and 5,569 to F1 of 24,175; Wu 16,067 and 9,622 of
+   41,244.
 3. Whole xenpanc (`xenpancStore()`), set against the existing RCTD
    result (`xenpancResult()`).
 4. XZBREAST5K (`xzbreast5kStore()`) on the Linux machine, under

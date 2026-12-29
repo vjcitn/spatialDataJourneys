@@ -52,7 +52,11 @@ its Parquet transcript table.}
 }
 \value{
 \code{x}, restricted to cells with at least one transcript
-  decoded, with \code{colData} columns \code{<prefix>_prob} (a cells x
+  decoded (the decode leaves out molecules that no anchor of at least
+  \code{min_init_count} transcripts reaches, so cells in sparse tissue
+  can lose a few transcripts or, when nearly empty, all; on HER2+ Rep1,
+  0.06\% of the transcripts in cells, and 3,046 of 167,780 cells, 38 of
+  them with 20 or more transcripts), with \code{colData} columns \code{<prefix>_prob} (a cells x
   \code{K} matrix column, rows summing to 1, factors named
   \code{F0}...), \code{<prefix>_top} (factor of largest probability),
   \code{<prefix>_top_prob} and \code{<prefix>_n_tx} (transcripts
