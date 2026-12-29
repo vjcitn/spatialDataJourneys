@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.20.
+Started 2026-12-10. Version 0.0.21.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -111,6 +111,12 @@ Started 2026-12-10. Version 0.0.20.
   functions -- the user seeds before the call; document every stochastic
   step explicitly in roxygen and vignettes. Unseeded reruns: same sigma in
   9/24 tiles (0 cells changed), 0.01-0.06 apart in 15 (389 cells changed).
+  A second stochastic step: when a reference type has more than 10,000
+  cells, `createRctd` (`maybeDownsample`, `ref_n_cells_max`) draws 10,000
+  of each type per TILE with `sample()` and warns once per tile. Tiles are
+  then fitted against different reference subsets (found 2026-12-29 on
+  the 5K fit with Wu, 100,064 cells). Whether to downsample once before
+  tiling is a design question for Vince, not yet settled.
   Restoring a saved `.Random.seed` is fine and wanted: wherever recoverable
   state is cached, save `.Random.seed` with it and restore it on resume, so
   an interrupted run reproduces an uninterrupted one.
@@ -123,7 +129,7 @@ Started 2026-12-10. Version 0.0.20.
 All files parse and all definitions load. On 2026-12-28, `devtools::test()`
 ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
 42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16,
-`test-timing.R` 12. With
+`test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179). With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 
@@ -310,6 +316,23 @@ OSN, never in the package.
   from a store; results on XZBREAST5K are in the README there. On Windows
   spacexr's `MulticoreParam` gives 1 worker; a `BPPARAM` argument in
   spacexr would fix it, and Vince is raising that with its authors.
+
+- **Warnings in a fit (0.0.21).** `rctdSplitTiled()` records warnings
+  from `createRctd`, `runRctd` and SPLIT where they arise
+  (`.withWarnings()`), keeps them in the tile cache, returns them in
+  `metadata(x)$warnings` (stage, tile, message), counts them per tile in
+  `metadata(x)$tiles$warnings`, and re-signals each distinct one once at
+  the end. This was prompted by the 5K fit's unprinted "There were 33
+  warnings": 24 are the per-tile reference downsampling. The other 9 are
+  Matrix's "sparse->dense coercion: allocating vector of size 1.9 GiB",
+  once per SPLIT block (~49,900 cells x 5,021 genes, dense). Both are
+  benign; traced on 2026-12-29 by `warnsrc.R`, run on largerctd.
+
+- **5K result: `inst/scripts/make-xzbreast5k-result.md`.** This is the
+  whole XZBREAST5K section fitted against `ref_wu_5k.rds` (built by
+  `inst/scripts/references/build_wu_5k.R`): 539,851 of 699,110 cells
+  fitted. It is not yet on OSN, so there is no getter; add one once the
+  files are uploaded. Linux timings are in `inst/scripts/timing/README.md`.
 
 - **Remote image stores: `inst/ADRs/remote-image-stores.md` (Proposed,
   2026-12-28).** Images in their own SpatialData store on S3 (OSN or R2),

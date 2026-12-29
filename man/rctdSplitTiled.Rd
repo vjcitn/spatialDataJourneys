@@ -81,6 +81,15 @@ RCTD state is in \code{metadata(x)$rctd_tiles}, a list by tile of
 and \code{log}, RCTD's console output including the sigma search. The
 reference's own history is in \code{metadata(x)$reference_journey}.
 
+\strong{Warnings.} Warnings raised by \code{createRctd}, \code{runRctd}
+and SPLIT are recorded as they arise, with the stage and tile, in
+\code{metadata(x)$warnings}, a data.frame with columns \code{stage},
+\code{tile} and \code{message}. They are not printed then. At the end,
+each distinct one is signalled once, with its count. The tile cache
+keeps each tile's warnings, so a resumed run reports them too.
+\code{metadata(x)$tiles$warnings} counts them per tile, and is
+\code{NA} for a tile cached by a version before 0.0.21.
+
 Only fitted cells are returned; cells the fit rejected for depth are
 absent, and their number is recorded in the journey. Where purification
 was restricted by \code{splitParams(cell_classes=)}, cells outside those
@@ -97,7 +106,14 @@ near a decision boundary change \code{spot_class} or \code{first_type};
 SPLIT, being deterministic given the weights, inherits the change. On
 the 24-tile PDAC section, two unseeded runs chose the same \code{sigma}
 in 9 tiles, where no cell changed class, and \code{sigma}s 0.01--0.06
-apart in 15, where 389 of 217,244 cells did. This function does not
+apart in 15, where 389 of 217,244 cells did. Second, when any reference
+type has more than 10,000 cells, \code{createRctd} (spacexr's
+\code{maybeDownsample}) draws at most 10,000 of each type with
+\code{sample()}, once per tile, and warns that it did. Each tile is
+then fitted against its own random subset of the reference, so its
+profiles and DE genes differ a little from the next tile's. With the
+Wu breast atlas, 100,064 cells in 9 types, 60,351 cells are kept per
+tile. This function does not
 set a seed. To reproduce a result, call \code{set.seed()} immediately
 before \code{rctdSplitTiled()}; the seed then belongs in your script,
 next to the call.

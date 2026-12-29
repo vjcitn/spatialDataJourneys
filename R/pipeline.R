@@ -170,6 +170,51 @@
          log = lines)
 }
 
+## Warnings raised while a stage runs are recorded where they arise and
+## muffled there. rctdSplitTiled() keeps them in metadata(x)$warnings and
+## re-signals each distinct one once at the end, so a run of hours says
+## what warned, where and how often, rather than "There were N warnings".
+## `expr` is a promise, forced inside the handler, in the caller's frame.
+.withWarnings <- function(expr) {
+    box <- new.env(parent = emptyenv())
+    box$n <- 0L
+    box$v <- character(16L)
+    val <- withCallingHandlers(expr, warning = function(w) {
+        box$n <- box$n + 1L
+        if (box$n > length(box$v)) length(box$v) <- 2L * length(box$v)
+        cl <- conditionCall(w)
+        box$v[box$n] <- if (is.null(cl)) conditionMessage(w) else
+            paste0("In ", deparse(cl, nlines = 1L)[1], ": ", conditionMessage(w))
+        invokeRestart("muffleWarning")
+    })
+    list(value = val, warnings = box$v[seq_len(box$n)])
+}
+
+## One data.frame of warnings for a stage, possibly with no rows.
+.warnFrame <- function(stage, tile, msgs)
+    data.frame(stage = rep(stage, length(msgs)), tile = rep(tile, length(msgs)),
+               message = msgs, stringsAsFactors = FALSE)
+
+## Re-signal recorded warnings, one per distinct stage and message, with
+## the number of times and the tiles it came from.
+.resignal <- function(wf, max_shown = 10L) {
+    if (!nrow(wf)) return(invisible(NULL))
+    key <- paste(wf$stage, wf$message, sep = "\r")
+    u <- unique(key)
+    for (k in utils::head(u, max_shown)) {
+        i <- key == k
+        tl <- unique(wf$tile[i])
+        warning(sprintf("%s, %d time(s)%s: %s", wf$stage[i][1], sum(i),
+                        if (all(is.na(tl))) "" else sprintf(" in %d tile(s), first %s",
+                            length(tl), tl[1]),
+                        wf$message[i][1]), call. = FALSE)
+    }
+    if (length(u) > max_shown)
+        warning(length(u) - max_shown, " further distinct warning(s); see ",
+                "metadata(x)$warnings", call. = FALSE)
+    invisible(NULL)
+}
+
 #' Deconvolve and purify a section over resumable tiles
 #'
 #' Fits RCTD tile by tile, pools the tiles, and optionally purifies the
@@ -212,6 +257,15 @@
 #' and \code{log}, RCTD's console output including the sigma search. The
 #' reference's own history is in \code{metadata(x)$reference_journey}.
 #'
+#' \strong{Warnings.} Warnings raised by \code{createRctd}, \code{runRctd}
+#' and SPLIT are recorded as they arise, with the stage and tile, in
+#' \code{metadata(x)$warnings}, a data.frame with columns \code{stage},
+#' \code{tile} and \code{message}. They are not printed then. At the end,
+#' each distinct one is signalled once, with its count. The tile cache
+#' keeps each tile's warnings, so a resumed run reports them too.
+#' \code{metadata(x)$tiles$warnings} counts them per tile, and is
+#' \code{NA} for a tile cached by a version before 0.0.21.
+#'
 #' Only fitted cells are returned; cells the fit rejected for depth are
 #' absent, and their number is recorded in the journey. Where purification
 #' was restricted by \code{splitParams(cell_classes=)}, cells outside those
@@ -228,7 +282,14 @@
 #' SPLIT, being deterministic given the weights, inherits the change. On
 #' the 24-tile PDAC section, two unseeded runs chose the same \code{sigma}
 #' in 9 tiles, where no cell changed class, and \code{sigma}s 0.01--0.06
-#' apart in 15, where 389 of 217,244 cells did. This function does not
+#' apart in 15, where 389 of 217,244 cells did. Second, when any reference
+#' type has more than 10,000 cells, \code{createRctd} (spacexr's
+#' \code{maybeDownsample}) draws at most 10,000 of each type with
+#' \code{sample()}, once per tile, and warns that it did. Each tile is
+#' then fitted against its own random subset of the reference, so its
+#' profiles and DE genes differ a little from the next tile's. With the
+#' Wu breast atlas, 100,064 cells in 9 types, 60,351 cells are kept per
+#' tile. This function does not
 #' set a seed. To reproduce a result, call \code{set.seed()} immediately
 #' before \code{rctdSplitTiled()}; the seed then belongs in your script,
 #' next to the call.
@@ -360,6 +421,8 @@ rctdSplitTiled <- function(x, reference,
     diag_cells <- integer(nt); diag_create <- numeric(nt)
     diag_run <- numeric(nt); diag_sigma <- numeric(nt); diag_rss <- numeric(nt)
     diag_sigma_log <- numeric(nt); diag_sigma_src <- character(nt)
+    diag_warn <- integer(nt)
+    warn_tiles <- vector("list", nt)
     rstate <- vector("list", nt)
     names(rstate) <- names(tl)
     ## RCTD draws from the caller's random number stream (the sigma
@@ -383,6 +446,13 @@ rctdSplitTiled <- function(x, reference,
             diag_sigma_src[k] <- if (is.null(tr$sigma_source)) NA_character_
                 else tr$sigma_source
             diag_rss[k] <- if (is.null(tr$rss_mb)) NA_real_ else tr$rss_mb
+            ## tiles cached before 0.0.21 did not record their warnings
+            if (is.null(tr$warnings)) {
+                diag_warn[k] <- NA_integer_
+            } else {
+                diag_warn[k] <- nrow(tr$warnings)
+                warn_tiles[k] <- list(tr$warnings)
+            }
             rstate[k] <- list(tr$state)
             rng_pending <- if ("rng_after" %in% names(tr))
                 list(tr$rng_after) else list(.rngMissing)
@@ -401,7 +471,7 @@ rctdSplitTiled <- function(x, reference,
         }
         ix <- tl[[k]]
         t1 <- system.time(
-            rd <- spacexr::createRctd(
+            cw <- .withWarnings(spacexr::createRctd(
                 SpatialExperiment::SpatialExperiment(
                     assays = list(counts = cnt[g, ix, drop = FALSE]),
                     colData = S4Vectors::DataFrame(
@@ -411,9 +481,13 @@ rctdSplitTiled <- function(x, reference,
                 require_int = rctd$require_int,
                 UMI_min = umi, UMI_min_sigma = umis,
                 ref_UMI_min = rctd$ref_UMI_min,
-                ref_n_cells_min = rctd$ref_n_cells_min))[["elapsed"]]
-        t2 <- system.time(fit <- .runWithSigma(rd, rctd))[["elapsed"]]
+                ref_n_cells_min = rctd$ref_n_cells_min)))[["elapsed"]]
+        rd <- cw$value
+        t2 <- system.time(rw <- .withWarnings(.runWithSigma(rd, rctd)))[["elapsed"]]
+        fit <- rw$value
         rr <- fit$rr
+        tw <- rbind(.warnFrame("createRctd", nm, cw$warnings),
+                    .warnFrame("runRctd", nm, rw$warnings))
 
         rcd <- SummarizedExperiment::colData(rr)
         keep <- intersect(c("spot_class", "first_type", "second_type",
@@ -436,16 +510,20 @@ rctdSplitTiled <- function(x, reference,
             state   = rstate[[k]],
             rng_after = rng_after,
             rss_mb  = rss,
+            warnings = tw,
             secs    = c(create = t1, run = t2)), f)
 
         diag_cells[k] <- length(ix); diag_create[k] <- t1; diag_run[k] <- t2
         diag_sigma[k] <- fit$sigma; diag_rss[k] <- rss
         diag_sigma_log[k] <- fit$sigma_log
         diag_sigma_src[k] <- fit$sigma_source
-        .say(verbose, "%s: %d cells, createRctd %.0fs, runRctd %.0fs, sigma %s",
+        diag_warn[k] <- nrow(tw)
+        warn_tiles[k] <- list(tw)
+        .say(verbose, "%s: %d cells, createRctd %.0fs, runRctd %.0fs, sigma %s%s",
              nm, length(ix), t1, t2,
-             if (is.na(fit$sigma)) "?" else format(fit$sigma))
-        rm(rd, rr, fit); gc()
+             if (is.na(fit$sigma)) "?" else format(fit$sigma),
+             if (nrow(tw)) sprintf(", %d warning(s)", nrow(tw)) else "")
+        rm(rd, rr, fit, cw, rw); gc()
     }
     ## A run that ends on cached tiles leaves the stream where an
     ## uninterrupted run would, so code after the call is reproducible too.
@@ -466,7 +544,8 @@ rctdSplitTiled <- function(x, reference,
     tdiag <- S4Vectors::DataFrame(
         tile = names(tl), cells = diag_cells, create_s = diag_create,
         run_s = diag_run, sigma = diag_sigma, sigma_log = diag_sigma_log,
-        sigma_source = diag_sigma_src, peak_rss_mb = diag_rss)
+        sigma_source = diag_sigma_src, peak_rss_mb = diag_rss,
+        warnings = diag_warn)
 
     ## Pooling. Tiles can see different cell-type subsets, so weight
     ## matrices are padded to the union before binding.
@@ -502,6 +581,7 @@ rctdSplitTiled <- function(x, reference,
     woff <- NULL
     skey <- NULL
     split_applied <- rep(FALSE, length(cells))
+    split_warn <- .warnFrame("SPLIT", NA_character_, character(0))
 
     if (isTRUE(split$run)) {
         sel <- if (is.null(split$cell_classes)) rep(TRUE, length(cells)) else
@@ -535,19 +615,25 @@ rctdSplitTiled <- function(x, reference,
             ## when this check is clean, so a genuine failure still warns
             ## twice, once precisely.
             off <- .weightsOffOne(W[sel, , drop = FALSE])
-            if (off$n)
-                warning(off$n, " cell(s) passed to SPLIT have weights not ",
-                        "summing to 1; max deviation = ",
-                        format(off$max, digits = 3), call. = FALSE)
-            pur_out <- withCallingHandlers(
-                do.call(SPLIT::rctd_free_purify, args),
-                warning = function(w) {
-                    if (!off$n && identical(conditionMessage(w),
-                                            .splitSumWarning))
-                        invokeRestart("muffleWarning")
-                })
-            list(out = pur_out, sel = sel, weights_off = off)
+            sw <- .withWarnings({
+                if (off$n)
+                    warning(off$n, " cell(s) passed to SPLIT have weights not ",
+                            "summing to 1; max deviation = ",
+                            format(off$max, digits = 3), call. = FALSE)
+                withCallingHandlers(
+                    do.call(SPLIT::rctd_free_purify, args),
+                    warning = function(w) {
+                        if (!off$n && identical(conditionMessage(w),
+                                                .splitSumWarning))
+                            invokeRestart("muffleWarning")
+                    })
+            })
+            list(out = sw$value, sel = sel, weights_off = off,
+                 warnings = sw$warnings)
         }, verbose)
+        ## a SPLIT result cached before 0.0.21 did not record its warnings
+        if (!is.null(sp$warnings))
+            split_warn <- .warnFrame("SPLIT", NA_character_, sp$warnings)
 
         sel <- sp$sel
         woff <- sp$weights_off
@@ -595,7 +681,11 @@ rctdSplitTiled <- function(x, reference,
     for (a in setdiff(names(Ws), "weights"))
         SummarizedExperiment::colData(out)[[paste0("rctd_", a)]] <- Ws[[a]]
 
+    wf <- do.call(rbind, c(warn_tiles[!vapply(warn_tiles, is.null, NA)],
+                           list(split_warn)))
+    rownames(wf) <- NULL
     S4Vectors::metadata(out)$tiles <- tdiag
+    S4Vectors::metadata(out)$warnings <- wf
     S4Vectors::metadata(out)$rctd_tiles <- rstate
     S4Vectors::metadata(out)$reference_journey <- journey(reference)
     out <- .step(out, "rctdSplitTiled", c(
@@ -617,9 +707,14 @@ rctdSplitTiled <- function(x, reference,
         if (!is.null(woff))
             sprintf("weights passed to SPLIT: %d cell(s) off 1 by more than %.1e",
                     woff$n, woff$tol),
+        if (nrow(wf))
+            sprintf("%d warning(s) recorded in metadata(x)$warnings", nrow(wf)),
+        if (anyNA(diag_warn))
+            sprintf("%d tile(s) cached without their warnings", sum(is.na(diag_warn))),
         sprintf("%d of %d cells fitted", length(cells), ncol(cnt)),
         sprintf("sigma range %.2f-%.2f", min(diag_sigma, na.rm = TRUE),
                 max(diag_sigma, na.rm = TRUE)),
         sprintf("%d shared genes", length(g))))
+    .resignal(wf)
     out
 }
