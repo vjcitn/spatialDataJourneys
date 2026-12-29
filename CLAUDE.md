@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.25.
+Started 2026-12-10. Version 0.0.26.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -152,7 +152,7 @@ ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
 42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16,
 `test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179), and
 `test-downsample.R` brought the total to 200, and the tuning parameters
-(0.0.24) to 236. With
+(0.0.24) to 236, and `test-punkst.R` (50, needing `PUNKST`) to 286. With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 
@@ -368,7 +368,19 @@ OSN, never in the package.
   with arrow from `points/transcripts/points.parquet`, with `cell_id`
   mapped to the section's column index. Hexagon model first, then
   `tile-op --annotate-cell` gives per-cell mixtures as `punkst_*`
-  colData columns plus one `.step()`. 5 open questions.
+  colData columns plus one `.step()`. Implemented 2026-12-29 as
+  `punkstParams()` / `punkstFit()` (`R/punkst.R`):
+  - decode `--single-molecule` only, and unassigned transcripts kept in
+    the model and the decode (open questions 1 and 3, settled by Vince);
+    questions 2, 4 and 5 remain open;
+  - `topic-model` is reproducible for a seed only on one thread, hence
+    `model_threads = 1` apart from `threads`;
+  - toy: `inst/extdata/toy/punkst_toy/`, a simulated store (rebuild with
+    `Rscript inst/scripts/make-punkst-toy.R inst/extdata/toy/punkst_toy`);
+    899 of 900 cells' top factor is their simulated type, in 1 s;
+  - tests and the example skip when the binary is absent. To run them,
+    set `PUNKST` to the binary built in the punkst checkout's `build/`
+    (`bin/punkst`; build recipe in the ADR).
 
 - **Remote image stores: `inst/ADRs/remote-image-stores.md` (Proposed,
   2026-12-28).** Images in their own SpatialData store on S3 (OSN or R2),

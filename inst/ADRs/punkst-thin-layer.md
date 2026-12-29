@@ -2,7 +2,11 @@
 
 - **Status:** Accepted in outline by Vince on 2026-12-29: a thin layer
   inside spatialDataJourneys, no reticulate, starting with the hexagon
-  model. The open questions at the end are not settled.
+  model. On the same day Vince settled open questions 1 (decode mode:
+  `single_molecule`) and 3 (unassigned transcripts stay in the model
+  and the decode). Questions 2, 4 and 5 are open. Implemented as
+  `punkstParams()` / `punkstFit()` in `R/punkst.R`, step 1 of the test
+  sequence done.
 - **Date:** 2026-12-29
 - **Related:** punkst (upstream `github.com/Yichen-Si/punkst`; the local checkout, at
   commit `df49d8b` of 2026-12-23, is Vince's fork `vjcitn/punkst`), punkstR (Vince's exploratory R
@@ -104,28 +108,29 @@ punkstR's logic is sound and will be borrowed:
 - Keep `x`, `y` (intrinsic: already microns; never transform), `feature_name`,
   `cell_id`, `overlaps_nucleus`.
 - Filter `qv >= min_qv` (default 20).
-- Drop controls:
-  - by `is_gene == TRUE` where the column exists (Xenium 3.x: the 5K
-    store);
-  - otherwise by name, with the package's control-probe regex
-    (Xenium 1.x: HER2+ Rep1, which has neither `is_gene` nor
-    `codeword_category`).
 - Restrict to the section's genes (`rownames(x)`), so the model and the
-  RCTD fit see the same panel. Report how many transcripts each filter
-  removed.
+  RCTD fit see the same panel. This also drops the controls, since a
+  store's table holds none, so neither `is_gene` (Xenium 3.x) nor the
+  control-probe regex (Xenium 1.x, which lacks `is_gene`) is needed.
+  The counts read, dropped as off-panel, written, and written within a
+  cell of `x` are kept in `metadata(x)$punkst$export`.
+- Restrict to the bounding box of `x`'s cells, widened by
+  `max_cell_diameter`, so a section cropped in R is fitted on its own
+  region without a cropped store.
 - `cell_id` comes in two conventions:
   - Xenium 1.x: `int32`, with `-1` for unassigned;
   - 3.x: string, with `"UNASSIGNED"`.
 - In both, map the ID to the section's column index, with `0` for
   unassigned or not in the section. punkst then sees one integer
   column, and joining back to `colnames(x)` is exact.
-- Write a tab-separated file with a header (`--skip 1`), batch by batch
+- Write a tab-separated file with a header line starting `#`, which
+  punkst skips as a comment (no `--skip`), batch by batch
   through `arrow::Scanner` rather than collecting it. The 5K store has
   log10 N = 8.04. The file goes in the cache entry, not `tempdir()`.
 - The parquet footer row total may be wrong (Xenium 1.0.1,
   fastparquet). Count rows as they are written, never with `nrow()`.
 
-### Stages (`.punkstRun()`, internal)
+### Stages (`.punkstStage()`, internal)
 
 Each stage is one `system2()` call, logged to a file in the cache entry.
 When a stage fails, the error shows the end of its log.
@@ -133,12 +138,16 @@ When a stage fails, the error shows the end of its log.
 | stage | command | key parameters (`punkstParams()`) |
 |---|---|---|
 | tiles | `pts2tiles` | `tile_size` (500 µm) |
-| hexagons | `tiles2hex --randomize` | `hex_grid_dist` `h` (12), `min_count` |
-| model | `topic-model --sort-topics --transform` | `n_topics` `K` (12), `n_epochs` (2), `min_count_per_feature`, `min_count_train`, `exclude_feature_regex` |
-| decode | `pixel-decode --output-binary` | `decode_mode` (`"pixel"` or `"single_molecule"`), `n_moves` (2), `pixel_res` (0.5), `min_init_count` (20) |
-| cells | `tile-op --annotate-cell --binary` | `max_cell_diameter` (50), `k_out` |
+| hexagons | `tiles2hex --randomize` | `hex_grid_dist` `h` (12) |
+| model | `topic-model --sort-topics --transform` | `n_topics` `K` (12), `n_epochs` (2), `min_count_per_feature` (20), `min_count_train` (20) |
+| decode | `pixel-decode --single-molecule --output-binary` | `n_moves` (2), `min_init_count` (20), `top_k` (3) |
+| cells | `tile-op --annotate-cell --binary` | `max_cell_diameter` (50); `--k-out` is `K` |
 
-Every stage also takes `threads` and `seed`.
+Every stage also takes `threads`, except the model, which takes
+`model_threads` (see Randomness), and those that draw random numbers
+take `seed`. The pixel decode (`pixel_res`) is not offered, by decision
+(open question 1); `exclude_feature_regex` was dropped, since the export
+already restricts to the section's genes.
 
 - **Caching.**
   - Each stage's output directory is keyed on a digest of its parameters
@@ -154,11 +163,18 @@ Every stage also takes `threads` and `seed`.
     `seed = NULL` draws one integer with `sample.int(.Machine$integer.max, 1)`
     from the caller's stream. A user who seeds before the call gets a
     reproducible run.
-  - The seed used is recorded in the journey and in the cache key.
-  - Whether punkst output is identical across thread counts for one
-    seed is to be checked, not assumed.
+  - The seed used is recorded in the journey and in the cache key, so a
+    resumed run needs the same R seed (or `seed =`).
+  - Checked on the toy, 2026-12-29: `tiles2hex` output is identical at 1
+    and 2 threads. `topic-model` is reproducible only on one thread: two
+    2-thread runs with one seed gave models up to 1.5% apart (relative),
+    with identical calls and per-cell probabilities within 0.017. Hence
+    `model_threads = 1`, separate from `threads` (default 2). The decode
+    and aggregation of a fixed model give the same values at 1, 2 and 4
+    threads; only line order and digits beyond punkst's five significant
+    ones differ (at most 1e-8).
 
-### Results (`punkstCells()` or similar, exported)
+### Results (`punkstFit()`, exported)
 
 The function returns the section restricted to cells with at least one
 transcript kept, with these `colData` columns:
@@ -177,8 +193,9 @@ transcript kept, with these `colData` columns:
   unknown.
 - The hexagon and pixel outputs stay in the cache entry for viewing.
   Their layout is internal, as with the RCTD cache.
-- The prefix keeps several runs apart: a second run with another `K` uses
-  `punkst_k20_` and so on. This follows the multi-reference ADR's
+- The prefix (`prefix =`, default `"punkst"`) keeps several runs apart:
+  a second run with another `K` uses `prefix = "punkst_k20"` and so on;
+  reusing a prefix already in `colData(x)` is an error. This follows the multi-reference ADR's
   convention, without settling its open questions.
 
 ### Comparison with RCTD (exported, later)
@@ -197,11 +214,19 @@ These read existing columns, record no `.step()` and change no object.
 
 ## Test sequence
 
-1. Toy:
-   - simulated transcripts for the 300 cells of
-     `inst/extdata/toy/toy_fit.rds`, with three spatial domains;
-   - the recovered factors should match the simulated types;
-   - a few seconds.
+1. Toy, done 2026-12-29:
+   - `inst/extdata/toy/punkst_toy/` (0.4 MB), a simulated store built by
+     `inst/scripts/make-punkst-toy.R` (seeded): 900 cells in three
+     vertical bands of types A, B, C over 300 × 300 µm, 15% of cells
+     (95) of a type other than their band's, 60 genes in three marker
+     blocks, Poisson(60) transcripts per cell scattered N(0, 3 µm), and
+     10% unassigned background, 59,383 transcripts in all;
+   - `punkstFit(x, toy, punkstParams(n_topics = 3L))` runs in 1 s; each
+     factor is one simulated type, and the top factor is the cell's type
+     for 899 of 900 cells (805 of 805 in their band's type, 94 of 95
+     off it). So the calls are per cell, not per domain;
+   - `tests/testthat/test-punkst.R` (50 expectations) checks this, the
+     export and resuming, and is skipped without the binary.
 2. A crop of HER2+ Rep1 (`her2posStore()`): Xenium 1.x conventions,
    integer `cell_id`.
 3. Whole xenpanc (`xenpancStore()`), set against the existing RCTD
@@ -233,17 +258,17 @@ then ran on punkst's bundled example in 3.2 s.
 
 ## Open questions
 
-1. Decode mode for Xenium: `single_molecule` (recommended by punkst for
-   imaging data) or `pixel` at 0.5 µm (recommended by punkst for cell type
-   decoding). Run both on the crop?
+1. *Settled 2026-12-29:* the decode is `single_molecule`, punkst's
+   recommendation for imaging data. The `pixel` decode is not offered.
 2. Defaults for `h` and `K` on a 300–500 gene panel versus 5K. Should `K`
    start near the reference's type count?
-3. Should unassigned transcripts (`cell_id` 0) enter the model? They
-   inform the hexagon factors but belong to no cell. The proposal is to
-   keep them in the model and the decode, and drop them only at
-   `annotate-cell`.
+3. *Settled 2026-12-29:* unassigned transcripts (`cell_id` 0), and
+   those of cells not in `x`, enter the model and the decode, and are
+   dropped only when the per-cell mixtures are read.
 4. Should nuclear and cytoplasmic mixtures (`overlaps_nucleus` as
-   `--icol-s`) become columns too, or stay in the cache?
+   `--icol-s`) become columns too, or stay in the cache? For now
+   `--icol-s` is not passed; the export writes the `nucleus` column, so
+   adding it changes only the last stage.
 5. Should the punkst binary version be part of the cache key? It is
    needed for correctness across rebuilds, but a rebuild then invalidates
    every cached run.
