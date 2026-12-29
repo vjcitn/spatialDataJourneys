@@ -13,7 +13,18 @@ rctdParams(
   rctd_mode = "doublet",
   max_cores = 2L,
   ref_n_cells_max = 10000L,
-  downsample = c("per_tile", "once")
+  downsample = c("per_tile", "once"),
+  confidence_threshold = NULL,
+  doublet_threshold = NULL,
+  max_multi_types = NULL,
+  class_df = NULL,
+  gene_cutoff = NULL,
+  fc_cutoff = NULL,
+  gene_cutoff_reg = NULL,
+  fc_cutoff_reg = NULL,
+  gene_obs_min = NULL,
+  pixel_count_min = NULL,
+  UMI_max = NULL
 )
 }
 \arguments{
@@ -38,6 +49,17 @@ platforms want.}
 
 \item{downsample}{\code{"per_tile"} or \code{"once"}; see
 \strong{Reference downsampling}.}
+
+\item{confidence_threshold, doublet_threshold, max_multi_types}{passed
+to \code{runRctd} when not \code{NULL}; see \strong{RCTD's own
+tuning parameters}.}
+
+\item{class_df}{a grouping of cell types into classes, passed to
+\code{createRctd} when not \code{NULL}; see \strong{RCTD's own tuning
+parameters}. Every type of the reference must appear in it.}
+
+\item{gene_cutoff, fc_cutoff, gene_cutoff_reg, fc_cutoff_reg, gene_obs_min, pixel_count_min, UMI_max}{passed to \code{createRctd} when not \code{NULL}; see \strong{RCTD's
+own tuning parameters}.}
 }
 \value{
 An \code{sdjParams} list.
@@ -85,6 +107,48 @@ same cells, and the draw is cached with the fit, so a resumed run uses
 it too. Neither applies when no type exceeds \code{ref_n_cells_max}.
 Raising \code{ref_n_cells_max} above the largest type avoids sampling
 altogether, at the cost of memory and time in \code{createRctd}.
+
+\strong{RCTD's own tuning parameters.} The parameters from
+\code{confidence_threshold} on default to \code{NULL}, which means
+spacexr's own default: the argument is not passed, so the installed
+spacexr decides, and a fit at these defaults keeps the cache key it had
+before they existed. Values given are passed unchanged and recorded in
+the journey. The spacexr defaults quoted below are those of the
+Bioconductor fork at the time of writing.
+
+In doublet mode every fitted cell is scored, as a negative
+log-likelihood, under each candidate pair of types and each type
+alone. Pairs within \code{confidence_threshold} (default 5) of the
+best are near-ties. If neither type of the best pair is in every
+near-tie, the cell is \code{"reject"}; if one is,
+\code{"doublet_uncertain"}; if both, \code{"doublet_certain"}. A cell
+whose best single type scores within \code{doublet_threshold} (default
+20) of the best pair becomes \code{"singlet"}, rejects excepted. A
+larger \code{confidence_threshold} admits more near-ties and so more
+rejects; a larger \code{doublet_threshold} more singlets. Both are on
+the log-likelihood scale, whose differences grow with a cell's counts,
+so the same values are stricter on shallow cells than on deep ones.
+\code{class_df} groups types into classes for that test (by default
+each type is its own class): a near-tie counts as containing a type
+when it contains any type of the same class, so grouping related types
+(say, all T-cell subtypes) turns their mutual ambiguity into a call.
+Give it as a named character vector (type to class), or as RCTD's
+data.frame with types as row names. \code{max_multi_types} (default 4)
+is the most types per cell in \code{rctd_mode = "multi"}.
+
+Gene selection and the depth filter run per tile, on that tile's
+counts. A gene seen fewer than \code{gene_obs_min} times (default 3) in
+the tile is not considered. Genes enter the per-cell regression when, in
+some type, mean normalised expression exceeds \code{gene_cutoff_reg}
+(default 0.0002) and its natural-log fold change over the mean of the
+other types exceeds \code{fc_cutoff_reg} (default 0.75);
+\code{gene_cutoff} (0.000125) and \code{fc_cutoff} (0.5) select, the
+same way, the larger bulk gene set used to estimate the platform effect.
+A cell is fitted only if it has at least \code{pixel_count_min} (default
+10) counts over the bulk genes, besides \code{UMI_min}, and at most
+\code{UMI_max} (default 2e7) counts. On a shallow panel
+\code{pixel_count_min} is what removes most unfitted cells: on the 5K
+breast section, 123,615 of the 159,259 unfitted cells.
 }
 \examples{
 p <- rctdParams()
@@ -93,4 +157,8 @@ p
 rctdParams(ref_UMI_min = 10)
 ## one reference subsample shared by every tile
 rctdParams(downsample = "once")
+## fewer rejects: a narrower band of near-tied pairs
+rctdParams(confidence_threshold = 3)
+## call T-cell subtypes as one class when they cannot be told apart
+rctdParams(class_df = c(CD4 = "T", CD8 = "T", B = "B", Myeloid = "Myeloid"))
 }

@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.23.
+Started 2026-12-10. Version 0.0.24.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -123,6 +123,21 @@ Started 2026-12-10. Version 0.0.23.
   `metadata(x)$ref_cells_kept`. The default stays `"per_tile"`, and at
   the defaults `ref_n_cells_max` / `downsample` are left out of the RCTD
   cache key (`.rctdKeyParams()`), so caches from earlier versions resume.
+- **RCTD's tuning parameters are in `rctdParams()` since 0.0.24**, all
+  `NULL` by default, meaning "not passed: the installed spacexr's own
+  default": `confidence_threshold` (5), `doublet_threshold` (20),
+  `max_multi_types` (4) and `class_df` go to `runRctd`/`createRctd`
+  (class_df to createRctd), and the gene-selection and depth filters
+  `gene_cutoff`, `fc_cutoff`, `gene_cutoff_reg`, `fc_cutoff_reg`,
+  `gene_obs_min`, `pixel_count_min` (10), `UMI_max` to `createRctd`.
+  Calls go through `.spxCall()` (by symbol; `do.call()` would inline the
+  objects into every condition's call). Parameters added after caches
+  existed are listed in `.rctdLaterParams` by the version that added them;
+  add a new group there whenever `rctdParams()` gains one, or every cached
+  fit stops resuming. A reject, in doublet mode, is a cell where neither
+  type of the best-scoring pair is in every pair within
+  `confidence_threshold` of it (`check_pairs_type()` in spacexr);
+  `class_df` grouping turns such ambiguity into calls.
   Restoring a saved `.Random.seed` is fine and wanted: wherever recoverable
   state is cached, save `.Random.seed` with it and restore it on resume, so
   an interrupted run reproduces an uninterrupted one.
@@ -136,7 +151,8 @@ All files parse and all definitions load. On 2026-12-28, `devtools::test()`
 ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
 42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16,
 `test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179), and
-`test-downsample.R` brought the total to 200. With
+`test-downsample.R` brought the total to 200, and the tuning parameters
+(0.0.24) to 236. With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 

@@ -96,18 +96,63 @@
 ## counts and coordinates of the section, the reference counts and labels
 ## (restricted to the shared genes), the tiling specification, the RCTD
 ## parameters and the depth floors derived from the data.
-## Parameters added after cache entries existed. At their defaults they
-## are left out of the key, so a fit cached by an earlier version, which
-## behaved as these defaults do, is still found.
-.rctdLaterParams <- list(ref_n_cells_max = 10000L, downsample = "per_tile")
+## Parameters added after cache entries existed, by the version that
+## added them, oldest first. A fit keyed by an earlier version behaved as
+## the later parameters' defaults do, so, newest version first, a group
+## whose entries are all at their defaults is left out of the key, and
+## the earlier version's key is reproduced exactly. The first group not
+## at its defaults stops the stripping: no earlier key can match.
+.rctdLaterParams <- list(
+    "0.0.23" = list(ref_n_cells_max = 10000L, downsample = "per_tile"),
+    "0.0.24" = list(confidence_threshold = NULL, doublet_threshold = NULL,
+                    max_multi_types = NULL, class_df = NULL,
+                    gene_cutoff = NULL, fc_cutoff = NULL,
+                    gene_cutoff_reg = NULL, fc_cutoff_reg = NULL,
+                    gene_obs_min = NULL, pixel_count_min = NULL,
+                    UMI_max = NULL))
 .rctdKeyParams <- function(rctd) {
-    later <- intersect(names(.rctdLaterParams), names(rctd))
-    at_default <- vapply(later, function(k)
-        identical(rctd[[k]], .rctdLaterParams[[k]]), logical(1))
-    if (!all(at_default)) return(rctd)
-    keep <- setdiff(names(rctd), later)
-    d <- attr(rctd, "defaults")
-    .mkParams(unclass(rctd)[keep], d[setdiff(names(d), later)], class(rctd)[1])
+    for (grp in rev(.rctdLaterParams)) {
+        later <- intersect(names(grp), names(rctd))
+        at_default <- vapply(later, function(k)
+            identical(rctd[[k]], grp[[k]]), logical(1))
+        if (!all(at_default)) break
+        keep <- setdiff(names(rctd), later)
+        d <- attr(rctd, "defaults")
+        rctd <- .mkParams(unclass(rctd)[keep], d[setdiff(names(d), later)],
+                          class(rctd)[1])
+    }
+    rctd
+}
+
+## Which rctdParams() entries go to which spacexr function, when non-NULL.
+.createRctdArgs <- c("gene_cutoff", "fc_cutoff", "gene_cutoff_reg",
+                     "fc_cutoff_reg", "gene_obs_min", "pixel_count_min",
+                     "UMI_max", "class_df")
+.runRctdArgs <- c("max_multi_types", "confidence_threshold",
+                  "doublet_threshold")
+
+## The non-NULL tuning entries of `rctd` among `which`, as spacexr takes
+## them (class_df back to a data.frame).
+.spxTuning <- function(rctd, which) {
+    out <- vector("list", length(which))
+    names(out) <- which
+    for (k in which) out[k] <- list(rctd[[k]])
+    out <- out[!vapply(out, is.null, logical(1))]
+    if (!is.null(out$class_df))
+        out$class_df <- data.frame(class = unname(out$class_df),
+                                   row.names = names(out$class_df))
+    out
+}
+
+## Call spacexr::<fname> with named arguments, by symbol: do.call() would
+## inline the objects into the call, which every condition raised in the
+## function itself then carries and .withWarnings() would deparse.
+.spxCall <- function(fname, args) {
+    env <- list2env(args, parent = baseenv())
+    fun <- call("::", as.name("spacexr"), as.name(fname))
+    syms <- lapply(names(args), as.name)
+    names(syms) <- names(args)
+    eval(as.call(c(list(fun), syms)), env)
 }
 
 ## The "once" reference subsample: the ref_UMI_min filter createRctd
@@ -181,8 +226,10 @@
     rr <- NULL
     so <- utils::capture.output(
         rr <- withCallingHandlers(
-            spacexr::runRctd(rd, rctd_mode = rctd$rctd_mode,
-                             max_cores = rctd$max_cores),
+            .spxCall("runRctd", c(list(rctd_data = rd,
+                                       rctd_mode = rctd$rctd_mode,
+                                       max_cores = rctd$max_cores),
+                                  .spxTuning(rctd, .runRctdArgs))),
             message = collect),
         type = "output")
     lines <- sub("\n$", "", c(so, box$v[seq_len(box$n)]))
@@ -430,6 +477,12 @@ rctdSplitTiled <- function(x, reference,
     .say(verbose, "UMI_min = %d, UMI_min_sigma = %d", umi, umis)
 
     lab <- factor(SummarizedExperiment::colData(reference)[[.labelCol(reference)]])
+    if (!is.null(rctd$class_df)) {
+        miss <- setdiff(levels(lab), names(rctd$class_df))
+        if (length(miss))
+            stop("rctdParams(class_df =) has no class for reference type(s) ",
+                 paste(miss, collapse = ", "), call. = FALSE)
+    }
     ref_se <- SummarizedExperiment::SummarizedExperiment(
         assays  = list(counts = refm[g, , drop = FALSE]),
         colData = S4Vectors::DataFrame(cell_type = lab,
@@ -536,19 +589,20 @@ rctdSplitTiled <- function(x, reference,
         }
         ix <- tl[[k]]
         t1 <- system.time(
-            cw <- .withWarnings(spacexr::createRctd(
-                SpatialExperiment::SpatialExperiment(
+            cw <- .withWarnings(.spxCall("createRctd", c(list(
+                spatial_experiment = SpatialExperiment::SpatialExperiment(
                     assays = list(counts = cnt[g, ix, drop = FALSE]),
                     colData = S4Vectors::DataFrame(
                         row.names = colnames(cnt)[ix]),
                     spatialCoords = xy[ix, , drop = FALSE]),
-                ref_se, cell_type_col = "cell_type",
+                reference_experiment = ref_se, cell_type_col = "cell_type",
                 require_int = rctd$require_int,
                 UMI_min = umi, UMI_min_sigma = umis,
                 ref_UMI_min = rctd$ref_UMI_min,
                 ref_n_cells_min = rctd$ref_n_cells_min,
                 ref_n_cells_max = if (is.null(rctd$ref_n_cells_max)) 10000L
-                                  else rctd$ref_n_cells_max)))[["elapsed"]]
+                                  else rctd$ref_n_cells_max),
+                .spxTuning(rctd, .createRctdArgs)))))[["elapsed"]]
         rd <- cw$value
         t2 <- system.time(rw <- .withWarnings(.runWithSigma(rd, rctd)))[["elapsed"]]
         fit <- rw$value

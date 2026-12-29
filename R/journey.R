@@ -61,8 +61,12 @@ journey <- function(x) {
     if (!length(keep)) return("all defaults")
     paste(vapply(keep, function(k) {
         v <- p[[k]]
-        paste0(k, "=", if (length(v) == 1) format(v) else
-               paste0("[", paste(format(v), collapse = ","), "]"))
+        fv <- if (is.character(v)) v else format(v)
+        paste0(k, "=", if (length(v) == 1 && is.null(names(v))) fv
+               else if (!is.null(names(v)))
+                   paste0("[", paste(names(v), fv, sep = ":",
+                                     collapse = ","), "]")
+               else paste0("[", paste(fv, collapse = ","), "]"))
     }, character(1)), collapse = ", ")
 }
 

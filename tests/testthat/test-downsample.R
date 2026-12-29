@@ -54,3 +54,47 @@ test_that(".downsampleOnce filters by depth, then caps each type", {
     expect_identical(ds2$cells, paste0("r", 2:10))
     expect_identical(.Random.seed, before)
 })
+
+## RCTD's tuning parameters (0.0.24): NULL means spacexr's own default.
+
+test_that("tuning parameters default to NULL and are validated", {
+    p <- rctdParams()
+    for (k in c(.createRctdArgs, .runRctdArgs)) expect_null(p[[k]])
+    expect_identical(.spxTuning(p, c(.createRctdArgs, .runRctdArgs)),
+                     setNames(list(), character()))
+    expect_error(rctdParams(confidence_threshold = -1))
+    expect_error(rctdParams(doublet_threshold = c(1, 2)))
+    expect_error(rctdParams(pixel_count_min = NA))
+    expect_error(rctdParams(class_df = c("T", "B")))          # unnamed
+    q <- rctdParams(confidence_threshold = 3, pixel_count_min = 5)
+    expect_identical(.spxTuning(q, .runRctdArgs), list(confidence_threshold = 3))
+    expect_identical(.spxTuning(q, .createRctdArgs), list(pixel_count_min = 5))
+})
+
+test_that("class_df is accepted as a vector or RCTD's data.frame", {
+    v <- c(CD4 = "T", CD8 = "T", B = "B")
+    df <- data.frame(class = unname(v), row.names = names(v))
+    expect_identical(rctdParams(class_df = v)$class_df, v)
+    expect_identical(rctdParams(class_df = df)$class_df, v)
+    back <- .spxTuning(rctdParams(class_df = v), .createRctdArgs)$class_df
+    expect_identical(back, df)
+    expect_match(.fmtParams(rctdParams(class_df = v)), "class_df=\\[CD4:T,CD8:T,B:B\\]")
+})
+
+test_that("each earlier version's cache key is reproduced", {
+    ## rctdParams() as 0.0.23 built it
+    v023 <- function(ref_n_cells_max = 10000L, downsample = "per_tile", ...) {
+        p <- rctdParams(ref_n_cells_max = ref_n_cells_max,
+                        downsample = downsample, ...)
+        keep <- setdiff(names(p), names(.rctdLaterParams[["0.0.24"]]))
+        d <- attr(p, "defaults")
+        .mkParams(unclass(p)[keep], d[keep], "sdjRctdParams")
+    }
+    expect_identical(.rctdKeyParams(rctdParams(downsample = "once")),
+                     v023(downsample = "once"))
+    expect_identical(.rctdKeyParams(rctdParams(ref_n_cells_max = 500L)),
+                     v023(ref_n_cells_max = 500L))
+    ## a tuning value set: nothing stripped
+    p <- rctdParams(confidence_threshold = 3)
+    expect_identical(.rctdKeyParams(p), p)
+})
