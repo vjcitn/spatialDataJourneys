@@ -13,17 +13,15 @@ test_that("punkstParams validates and records defaults", {
     p <- punkstParams()
     expect_s3_class(p, "sdjPunkstParams")
     expect_identical(p$n_topics, 12L)
-    expect_identical(p$model_threads, 1L)
-    expect_null(p$seed)
-    expect_true("seed" %in% names(p))
+    ## no seed argument: the seed is drawn from R's stream by punkstFit()
+    expect_false(any(c("seed", "model_threads") %in% names(p)))
+    expect_error(punkstParams(seed = 7), "unused argument")
     expect_identical(.fmtParams(p), "all defaults")
     expect_identical(.fmtParams(punkstParams(n_topics = 3)), "n_topics=3")
     expect_identical(punkstParams(n_topics = 3L)$top_k, 3L)  # capped at K
-    expect_identical(punkstParams(seed = 7)$seed, 7L)
     expect_error(punkstParams(n_topics = 1L), "n_topics")
     expect_error(punkstParams(n_topics = 2.5), "n_topics")
     expect_error(punkstParams(hex_grid_dist = 0), "hex_grid_dist")
-    expect_error(punkstParams(seed = 1.5), "seed")
     expect_error(punkstParams(min_qv = -1), "min_qv")
 })
 
@@ -110,6 +108,7 @@ test_that("punkstFit recovers the simulated types (needs the binary)", {
     m <- S4Vectors::metadata(y)$punkst
     expect_identical(dim(m$model), c(60L, 3L))
     expect_true(is.integer(m$seed))
+    expect_true(m$seed >= 1L && m$seed <= 1e9)
     j <- S4Vectors::metadata(y)$journey
     expect_identical(nrow(j), 1L)
     expect_match(j$detail, "decode=single_molecule")
@@ -118,6 +117,21 @@ test_that("punkstFit recovers the simulated types (needs the binary)", {
     y2 <- punkstFit(x, toyDir(), punkstParams(n_topics = 3L), cache = cache,
                     verbose = FALSE)
     expect_identical(y2$punkst_prob, y$punkst_prob)
+    ## with --reproducible-init the model does not depend on threads:
+    ## fresh caches at 1 and 4 threads, same R seed
+    c1 <- tileCache(file.path(tempdir(), "punkst_thr1"))
+    c4 <- tileCache(file.path(tempdir(), "punkst_thr4"))
+    set.seed(3)
+    z1 <- punkstFit(x, toyDir(), punkstParams(n_topics = 3L, threads = 1L),
+                    cache = c1, verbose = FALSE)
+    set.seed(3)
+    z4 <- punkstFit(x, toyDir(), punkstParams(n_topics = 3L, threads = 4L),
+                    cache = c4, verbose = FALSE)
+    expect_identical(S4Vectors::metadata(z1)$punkst$model,
+                     S4Vectors::metadata(z4)$punkst$model)
+    expect_identical(z1$punkst_top, z4$punkst_top)
+    expect_equal(z1$punkst_prob, z4$punkst_prob, tolerance = 1e-6)
+    unlink(c(c1$dir, c4$dir), recursive = TRUE)
     expect_error(punkstFit(y, toyDir(), punkstParams(n_topics = 3L),
                            cache = cache, verbose = FALSE), "prefix")
     unlink(cache$dir, recursive = TRUE)

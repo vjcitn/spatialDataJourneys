@@ -139,13 +139,12 @@ When a stage fails, the error shows the end of its log.
 |---|---|---|
 | tiles | `pts2tiles` | `tile_size` (500 µm) |
 | hexagons | `tiles2hex --randomize` | `hex_grid_dist` `h` (12) |
-| model | `topic-model --sort-topics --transform` | `n_topics` `K` (12), `n_epochs` (2), `min_count_per_feature` (20), `min_count_train` (20) |
+| model | `topic-model --sort-topics --transform --reproducible-init` | `n_topics` `K` (12), `n_epochs` (2), `min_count_per_feature` (20), `min_count_train` (20) |
 | decode | `pixel-decode --single-molecule --output-binary` | `n_moves` (2), `min_init_count` (20), `top_k` (3) |
 | cells | `tile-op --annotate-cell --binary` | `max_cell_diameter` (50); `--k-out` is `K` |
 
-Every stage also takes `threads`, except the model, which takes
-`model_threads` (see Randomness), and those that draw random numbers
-take `seed`. The pixel decode (`pixel_res`) is not offered, by decision
+Every stage takes `threads`, and those that draw random numbers take
+the seed (see Randomness). The pixel decode (`pixel_res`) is not offered, by decision
 (open question 1); `exclude_feature_regex` was dropped, since the export
 already restricts to the section's genes.
 
@@ -158,21 +157,43 @@ already restricts to the section's genes.
   - A stage whose key matches is not rerun. Changing `K` reruns the
     model, decode and cells, but not the export, tiles or hexagons.
 - **Randomness.**
-  - punkst is seeded only by `--seed`.
-  - Under the package's rule (no `set.seed()` in functions), the default
-    `seed = NULL` draws one integer with `sample.int(.Machine$integer.max, 1)`
-    from the caller's stream. A user who seeds before the call gets a
-    reproducible run.
-  - The seed used is recorded in the journey and in the cache key, so a
-    resumed run needs the same R seed (or `seed =`).
-  - Checked on the toy, 2026-12-29: `tiles2hex` output is identical at 1
-    and 2 threads. `topic-model` is reproducible only on one thread: two
-    2-thread runs with one seed gave models up to 1.5% apart (relative),
-    with identical calls and per-cell probabilities within 0.017. Hence
-    `model_threads = 1`, separate from `threads` (default 2). The decode
-    and aggregation of a fixed model give the same values at 1, 2 and 4
-    threads; only line order and digits beyond punkst's five significant
-    ones differ (at most 1e-8).
+  - punkst is seeded only by `--seed`, an `int32`. There is no seed
+    argument in R (decided 2026-12-29): under the package's rule (no
+    `set.seed()` in functions) `punkstFit()` draws one integer with
+    `sample.int(1e9, 1)` from the caller's stream, so a user who seeds
+    before the call gets a reproducible run.
+  - Why that range: punkst replaces a seed of 0 or less with an
+    unrecorded `std::random_device` draw (`tiles2hex`, `topic-model`,
+    `pixel-decode`), and `topic-model` reseeds each epoch with
+    `seed + epoch` and `seed + n_epochs + epoch` in signed 32-bit
+    arithmetic (`fit_lda.cpp`), which a seed near 2^31 − 1 would
+    overflow. Up to 0.0.27 the draw was `sample.int(.Machine$integer.max,
+    1)`, which gives the same integer for one R seed whenever it is below
+    10^9 (R masks the same random bits), as the Rep1 seed was.
+  - The seed is recorded in the journey and in the cache keys, so a
+    resumed run needs the same R seed.
+  - The model is trained with `--reproducible-init`, which seeds each
+    hexagon's initialisation separately and passes the seed to
+    `--transform`. Without it (up to 0.0.27, `model_threads = 1` then
+    being the remedy) training was reproducible only on one thread: two
+    4-thread runs with one seed gave different models, and the
+    per-hexagon mixtures of `--transform` (`m.results.tsv`) were unseeded
+    (internal `--seed -1`) and differed between identical runs.
+  - Checked 2026-12-29 on the Rep1 crop (10,000 cells, 2.26 M
+    transcripts), each stage's files hashed, and on the whole section:
+    - export, `pts2tiles`, `tiles2hex`: byte-identical at 1, 2, 4
+      threads;
+    - `topic-model --reproducible-init`: `m.model.tsv` and
+      `m.results.tsv` byte-identical at 1 and 4 threads and on rerun,
+      on the crop and on the whole section (34.4 M transcripts);
+    - decode and aggregation of one model: byte-identical on rerun at a
+      given thread count; across 1, 2 and 4 threads, per-cell
+      probabilities within 1e-6 (summation order), no top factor
+      changed. So a run reproduces exactly at the same `threads`, and to
+      within 1e-6 at another.
+    - The toy (one 500 µm tile) cannot show effects across tiles; on it
+      `tests/testthat/test-punkst.R` checks that fresh 1- and 4-thread
+      runs give an identical model and the same calls.
 
 ### Results (`punkstFit()`, exported)
 
@@ -221,11 +242,20 @@ These read existing columns, record no `.step()` and change no object.
      (95) of a type other than their band's, 60 genes in three marker
      blocks, Poisson(60) transcripts per cell scattered N(0, 3 µm), and
      10% unassigned background, 59,383 transcripts in all;
-   - `punkstFit(x, toy, punkstParams(n_topics = 3L))` runs in 1 s; each
-     factor is one simulated type, and the top factor is the cell's type
-     for 899 of 900 cells (805 of 805 in their band's type, 94 of 95
-     off it). So the calls are per cell, not per domain;
-   - `tests/testthat/test-punkst.R` (50 expectations) checks this, the
+   - `punkstFit(x, toy, punkstParams(n_topics = 3L))` runs in 1 s. When
+     each factor is one simulated type, the top factor is the cell's type
+     for nearly every cell, off-band ones included, so the calls are per
+     cell, not per domain. With 0.0.28, `set.seed(1)` gives 896 of 900
+     (805 of 805 in their band's type, 91 of 95 off it); 0.0.27 drew
+     another punkst seed from `set.seed(1)` and gave 899 (94 of 95);
+   - the model itself depends on the seed. Over R seeds 1 to 6, 601,
+     878, 893, 896, 896 and 899 of 900 cells were called correctly: with
+     seed 4 two types shared a factor. Trained directly with 20 punkst
+     seeds, 3 of 20 models put two factors on one marker block, with and
+     without `--reproducible-init` alike (identical scores seed for seed),
+     so this is punkst's training at `K` = 3, not the flag. See open
+     question 2;
+   - `tests/testthat/test-punkst.R` (51 expectations) checks this, the
      export and resuming, and is skipped without the binary.
 2. A crop of HER2+ Rep1 (`her2posStore()`): Xenium 1.x conventions,
    integer `cell_id`. Done 2026-12-29:
@@ -236,70 +266,87 @@ These read existing columns, record no `.step()` and change no object.
    - every cell decoded, and `punkst_n_tx` equals Xenium's
      `transcript_counts` cell by cell (correlation 1), so the `int32`
      `cell_id` and `-1` unassigned map correctly;
-   - median top-factor probability 0.74 (toy: 1.0).
-   
+   - median top-factor probability 0.76 (toy: 1.0).
+
+   The figures here are from the rerun with `--reproducible-init`
+   (0.0.28). The first runs, without it, gave the same picture with two
+   ERBB2 mixtures in the crop instead of one; their factor numbers do not
+   carry over.
+
    Against the Rep1 RCTD fits with the Flex and Wu minor references
    (`first_type`, rejects apart), most factors are one type:
    - F0 invasive tumour (FASN, ABCC11; all 959 Flex invasive and
      proliferating tumour cells);
-   - F1 stroma; F2 LRRC15/POSTN CAFs (Wu myCAF-like);
-   - F3 DCIS, luminal and KRT15+ myoepithelium; F5 macrophages and
-     monocytes; F7 endothelium; F10 B and plasma cells; F11 mast cells
-     (7 of 9).
-   
-   Where the factors cut across the reference:
-   - F4 is T/NK but also takes 129 Flex B cells and the LAMP3+ DCs:
-     dense mixed infiltrates;
-   - F8 is a contractile programme (MYH11, ACTA2), splitting Flex
-     "Myoepi ACTA2+" about evenly with F3 and taking perivascular cells;
-   - F6 (ERBB2 18% of the factor, with POSTN, LUM) and F9 (ERBB2 with
-     CD68, C1QA, CD163) mix tumour transcripts with stroma or
-     macrophages. F6 holds 21% of the crop's ERBB2 and is the top
-     factor of 261 cells Flex calls "Stromal": the tumour–stroma
-     border, where ERBB2 transcripts fall in neighbouring cells;
-   - 426 of the 773 cells Flex rejects have F0 (tumour) on top.
-   
-   So two of 12 factors go to border mixtures, not types: a larger `K`
-   need not give more types (open question 2).
+   - F1 stroma; F4 GJB2/MMP1/ACTA2 CAFs (Wu myCAF-like);
+   - F2 DCIS, luminal and myoepithelium (Flex Myoepi ACTA2+ 433, KRT15+
+     211, DCIS 2 207); F6 monocytes and DCs (Flex Macrophages 1);
+     F7 macrophages (Flex Macrophages 2); F8 endothelium; F9 B and
+     plasma cells; F10 perivascular and smooth muscle (MYH11; Flex
+     perivascular-like 193).
 
-   The whole of Rep1, same day and settings (seed drawn after
+   Where the factors cut across the reference:
+   - F3 is T/NK but also takes 131 Flex B cells and the LAMP3+ DCs:
+     dense mixed infiltrates;
+   - F5 (ERBB2 17% of the factor, 21% of the crop's ERBB2, with stromal
+     genes) is the top factor of 336 cells, 260 of which Flex calls
+     "Stromal": a tumour–stroma mixture;
+   - F11 is the top factor of only 12 cells, with a mixed gene list
+     (CSF3, OPRPN, TAC1, IL2RA; ERBB2 13%);
+   - 444 of the 773 cells Flex rejects have F0 (tumour) on top.
+
+   So one of 12 factors goes to a tumour–stroma mixture and one to
+   almost no cells: a larger `K` need not give more types (open
+   question 2).
+
+   The whole of Rep1, same settings (seed 844826456, drawn after
    `set.seed(20261229)`):
-   - 34.4 M transcripts (log10 N = 7.54) exported in 16 s; 2.7 min in all
-     (`pts2tiles` 35 s, `tiles2hex` 6 s, model 13 s, decode 64 s,
-     aggregation and reading the result about 25 s), 2.7 GB peak resident;
-   - 164,734 of 167,780 cells decoded, median top probability 0.76.
+   - 34.4 M transcripts (log10 N = 7.54) exported in 24 s; 3.2 min in all
+     (`pts2tiles` 44 s, `tiles2hex` 6 s, model 8 s on 4 threads, decode
+     78 s, aggregation and reading the result about 30 s), 2.5 GB peak
+     resident. The first run, with the model on one thread, took 2.7 min
+     (model 13 s); the other differences are run-to-run variation;
+   - 164,734 of 167,780 cells decoded, median top probability 0.77.
      The decode leaves out molecules that no anchor reaches: 19,384 of
      the 32.1 M transcripts in cells (0.06%), all from cells in sparse
      tissue (median transcripts within 12 µm: 160, against 479 for cells
      that keep all theirs). The 3,046 undecoded cells are nearly empty
-     (median 1 transcript; 38 have 20 or more). Now stated in
-     `punkstFit()`'s `@return`.
+     (median 1 transcript; 38 have 20 or more). These depend on the
+     anchors, not the model, and were the same in the first run. They
+     are stated in `punkstFit()`'s `@return`.
 
    Factors, set against the crop's by cosine of their gene profiles
-   (≥ 0.93 for seven of 12) and against the Flex and Wu (minor mapped to
+   (≥ 0.93 for eight of 12) and against the Flex and Wu (minor mapped to
    major) fits:
    - kept from the crop: invasive tumour F0 (ERBB2 47% of the factor),
-     CAFs F2, T and B lymphocytes F3, myeloid F4, endothelium and
-     perivascular F7, plasma cells F10;
+     fibroblasts F2 (MEDAG, PDGFRA, DPT), T and B lymphocytes F3, CAFs F4
+     (GJB2, LRRC15), monocytes and DCs F8 (ITGAX, CD1C), endothelium F9,
+     macrophages F10 (CD163, MRC1, CD14, with the mast cell genes CTSG,
+     CPA3), plasma cells F11;
    - new on the whole section: DCIS/luminal F1 (ESR1, SCGB2A1, CEACAM6;
-     Flex DCIS 1 and 2), basal myoepithelium F6 (KRT5, KRT14, KRT6B;
-     Wu "Normal Epithelial"), two further fibroblast programmes F8
-     (SFRP4, DPT) and F9 (CXCL12, PTGDS, with the mast cell genes CPA3,
-     TPSAB1), and adipocytes F11 (ADIPOQ, LEP);
-   - the crop's ERBB2–stroma mixture recurs as F5 (cosine 0.94; ERBB2
-     23%), top for 2,792 cells, 2,002 of them Flex "Stromal". The
-     crop's ERBB2–macrophage factor has no counterpart.
-   - B cells split between F3 (2,565 Flex B cells) and F10 (2,542).
+     Flex DCIS 1 and 2), basal myoepithelium F7 (KRT5, KRT14, KRT6B; Wu
+     "Normal Epithelial"), and adipose stroma F5 (ADH1B, ADIPOQ, LEP,
+     SFRP4);
+   - the crop's ERBB2–stroma mixture recurs as F6 (cosine 0.92; ERBB2
+     23%), top for 2,747 cells, 1,936 of them Flex "Stromal".
+   - B cells (5,458 in Flex) split between F3 (2,646) and F11 (2,464).
+   - Against the first whole-section run (cosines of the gene
+     profiles): tumour, DCIS, lymphocytes, the ERBB2–stroma mixture,
+     myoepithelium, endothelium and plasma cells match at ≥ 0.99. The
+     first run's CAF factor has two counterparts (F4 0.98, F2 0.93), and
+     its myeloid factor two (F8 0.93, F10 0.78). Its SFRP4 fibroblast,
+     CXCL12/PTGDS fibroblast and adipocyte factors are all best matched
+     by the adipose stroma factor F5 (0.86, 0.76, 0.63).
 
    The border reading of the crop is only partly borne out. Median
    distance to the nearest cell whose top factor is the tumour factor
-   is 123 µm for F5 cells, against 191 µm for CAF (F2) cells and 102 µm
-   for DCIS (F1) cells. F5 cells are nearer tumour than stroma is, but
-   not adjacent to it. ERBB2 in stroma between tumour nests fits better
-   than spillover from a neighbouring cell.
+   is 115 µm for F6 cells, 106 µm for CAF (F4) cells, 102 µm for DCIS
+   (F1) cells and 283 µm for the other fibroblasts (F2). So F6 cells lie
+   as near tumour as the CAFs do, but are not adjacent to it. ERBB2 in
+   stroma between tumour nests fits better than spillover from a
+   neighbouring cell.
 
    Of the cells RCTD rejects, punkst puts most in epithelium: Flex
-   13,346 to F0 and 5,569 to F1 of 24,175; Wu 16,067 and 9,622 of
+   13,418 to F0 and 5,550 to F1 of 24,175; Wu 16,156 and 9,581 of
    41,244.
 3. Whole xenpanc (`xenpancStore()`), set against the existing RCTD
    result (`xenpancResult()`).
@@ -333,7 +380,10 @@ then ran on punkst's bundled example in 3.2 s.
 1. *Settled 2026-12-29:* the decode is `single_molecule`, punkst's
    recommendation for imaging data. The `pixel` decode is not offered.
 2. Defaults for `h` and `K` on a 300–500 gene panel versus 5K. Should `K`
-   start near the reference's type count?
+   start near the reference's type count? And what of the model's
+   dependence on the seed (3 of 20 toy models merge two types): more
+   epochs, restarts and keeping the best, or a diagnostic such as two
+   seeds compared by factor cosine?
 3. *Settled 2026-12-29:* unassigned transcripts (`cell_id` 0), and
    those of cells not in `x`, enter the model and the decode, and are
    dropped only when the per-cell mixtures are read.

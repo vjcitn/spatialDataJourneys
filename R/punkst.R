@@ -15,20 +15,29 @@
 #' intrinsic coordinates.
 #'
 #' @section Randomness:
-#' punkst draws random numbers when it shuffles hexagons
-#' (\code{tiles2hex --randomize}), initialises and trains the model, and
-#' decodes. All of it is driven by one \code{--seed}. With \code{seed =
-#' NULL} (the default) \code{punkstFit()} draws that seed from R's random
-#' number stream with \code{sample.int()}, so a call preceded by
-#' \code{set.seed()} is reproducible and an unseeded call is not. The seed
-#' used is recorded in the journey and in \code{metadata(x)$punkst}.
+#' There is no seed argument. punkst takes one integer \code{--seed},
+#' which \code{punkstFit()} draws from R's random number stream with
+#' \code{sample.int(1e9, 1L)} and passes to the hexagon shuffle
+#' (\code{tiles2hex --randomize}), the training and the decode. A call
+#' preceded by \code{set.seed()} is therefore reproducible, and an
+#' unseeded call is not. The seed drawn is recorded in the journey and in
+#' \code{metadata(x)$punkst}. The range keeps it positive (punkst replaces
+#' a seed of 0 or less with an unrecorded \code{std::random_device} draw)
+#' and clear of 32-bit overflow (\code{topic-model} reseeds each epoch
+#' with \code{seed + epoch}).
 #'
-#' The model is reproducible for a given seed only when it is trained on
-#' one thread: on a simulated section, two 2-thread fits with the same seed
-#' gave models differing by up to 1.5\% (relative) and per-cell
-#' probabilities by up to 0.017, with identical calls. Hence
-#' \code{model_threads = 1}, separate from \code{threads}. The other stages
-#' gave the same values at 1, 2 and 4 threads.
+#' A seed alone does not make a multithreaded stage reproducible, so the
+#' model is trained with \code{--reproducible-init}, which seeds each
+#' hexagon's initialisation separately. Checked on a 10,000-cell crop of
+#' HER2+ Rep1 with one seed, each stage's files hashed: the export,
+#' tiling, hexagons and model (including the per-hexagon mixtures of
+#' \code{--transform}) were byte-identical at 1, 2 and 4 threads and on
+#' rerun. Without the flag, two 4-thread trainings with one seed gave
+#' different models. The decode and aggregation of one model were
+#' byte-identical on rerun at a given thread count, and agree across
+#' thread counts to within floating-point summation order (per-cell
+#' probabilities within 1e-6), so a run reproduces exactly at the same
+#' \code{threads}.
 #'
 #' @param hex_grid_dist centre-to-centre distance of the hexagon grid used
 #'   to train the model, and of the decode's anchors (\code{--hex-grid-dist}).
@@ -46,9 +55,7 @@
 #'   edges, and as the margin around the section's cells within which
 #'   transcripts are exported.
 #' @param min_qv transcripts with \code{qv} below this are not exported.
-#' @param threads threads for every stage but the model.
-#' @param model_threads threads for \code{topic-model}; see Randomness.
-#' @param seed an integer, or \code{NULL} to draw one; see Randomness.
+#' @param threads threads for every stage; see Randomness.
 #' @return An \code{sdjParams} list.
 #' @examples
 #' punkstParams()
@@ -59,7 +66,7 @@ punkstParams <- function(hex_grid_dist = 12, n_topics = 12L, n_epochs = 2L,
                          min_count_train = 20L, n_moves = 2L,
                          min_init_count = 20L, top_k = 3L,
                          max_cell_diameter = 50, min_qv = 20,
-                         threads = 2L, model_threads = 1L, seed = NULL) {
+                         threads = 2L) {
     pos <- c(hex_grid_dist = hex_grid_dist, tile_size = tile_size,
              max_cell_diameter = max_cell_diameter)
     for (k in names(pos)) .optNum(pos[[k]], k, 0)
@@ -69,10 +76,10 @@ punkstParams <- function(hex_grid_dist = 12, n_topics = 12L, n_epochs = 2L,
                  min_count_per_feature = min_count_per_feature,
                  min_count_train = min_count_train, n_moves = n_moves,
                  min_init_count = min_init_count, top_k = top_k,
-                 threads = threads, model_threads = model_threads)
+                 threads = threads)
     lo <- c(n_topics = 2, n_epochs = 1, min_count_per_feature = 0,
             min_count_train = 0, n_moves = 1, min_init_count = 0,
-            top_k = 1, threads = 1, model_threads = 1)
+            top_k = 1, threads = 1)
     for (k in names(ints)) {
         v <- ints[[k]]
         if (!is.numeric(v) || length(v) != 1L || !is.finite(v) ||
@@ -82,17 +89,13 @@ punkstParams <- function(hex_grid_dist = 12, n_topics = 12L, n_epochs = 2L,
         ints[[k]] <- as.integer(v)
     }
     .optNum(min_qv, "min_qv", 0)
-    if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L ||
-                           !is.finite(seed) || seed != round(seed)))
-        stop("'seed' must be NULL or one whole number", call. = FALSE)
     if (ints$top_k > ints$n_topics) ints$top_k <- ints$n_topics
     v <- c(list(hex_grid_dist = hex_grid_dist), ints["n_topics"],
            ints["n_epochs"], list(tile_size = tile_size),
            ints[c("min_count_per_feature", "min_count_train", "n_moves",
                   "min_init_count", "top_k")],
            list(max_cell_diameter = max_cell_diameter, min_qv = min_qv),
-           ints[c("threads", "model_threads")])
-    v["seed"] <- list(if (is.null(seed)) NULL else as.integer(seed))
+           ints["threads"])
     d <- formals_defaults(punkstParams)
     for (k in names(ints)) d[[k]] <- as.integer(d[[k]])
     .mkParams(v, d, "sdjPunkstParams")
@@ -356,7 +359,10 @@ punkstFit <- function(x, store, params = punkstParams(),
     bin <- .needPunkst()
     path <- .transcriptsPath(store, points_key)
     p <- params
-    seed <- if (is.null(p$seed)) sample.int(.Machine$integer.max, 1L) else p$seed
+    ## punkst's seed, drawn from the caller's stream (never set here):
+    ## positive, since punkst replaces seeds <= 0 with random_device, and
+    ## well below 2^31 - 1, since topic-model reseeds with seed + epoch.
+    seed <- sample.int(1e9L, 1L)
     K <- p$n_topics
 
     ## export, keyed on the transcript files and what selects from them
@@ -407,7 +413,7 @@ punkstFit <- function(x, store, params = punkstParams(),
         file.path(d, "log")), "tiles2hex", verbose)
 
     k3 <- .hashKey(list(k2, K, p$n_epochs, p$min_count_per_feature,
-                        p$min_count_train, p$model_threads, seed))
+                        p$min_count_train, "reproducible-init", seed))
     d3 <- file.path(top, paste0("model_", k3))
     .punkstStage(d3, cache$resume, function(d, tmp) .punkstCall(bin, c(
         "topic-model", "--in-data", file.path(d2, "hex.txt"),
@@ -417,7 +423,8 @@ punkstFit <- function(x, store, params = punkstParams(),
         "--min-count-per-feature", p$min_count_per_feature,
         "--min-count-train", p$min_count_train,
         "--out-prefix", file.path(d, "m"), "--transform",
-        "--threads", p$model_threads, "--seed", sd), file.path(d, "log")),
+        "--reproducible-init", "--threads", th, "--seed", sd),
+        file.path(d, "log")),
         "topic-model", verbose)
     model_f <- file.path(d3, "m.model.tsv")
 

@@ -1,0 +1,364 @@
+---
+title: "Reference-free factors per cell with punkst"
+output: BiocStyle::html_document
+vignette: >
+  %\VignetteIndexEntry{Reference-free factors per cell with punkst}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+format:
+  html:
+    toc: true
+---
+
+```{r setup, include = FALSE}
+## The toy chunks run the punkst binary, a system requirement named by the
+## environment variable PUNKST (else `punkst` on PATH), and read Parquet
+## with arrow (in Suggests). Without either, the vignette renders with
+## those chunks shown but not run. The HER2+ chunks are never run: they
+## need a 3.7 GB store; their results are quoted from
+## inst/ADRs/punkst-thin-layer.md.
+have_punkst <- nzchar(Sys.getenv("PUNKST")) || nzchar(Sys.which("punkst"))
+knitr::opts_chunk$set(eval = have_punkst &&
+                          requireNamespace("arrow", quietly = TRUE),
+                      collapse = TRUE, comment = "#>")
+```
+
+```{r load, message = FALSE, warning = FALSE, eval = TRUE}
+library(spatialDataJourneys)
+library(SingleCellExperiment)
+```
+
+```{r status, echo = FALSE, eval = TRUE, results = "asis"}
+if (!knitr::opts_chunk$get("eval"))
+    cat("> **Note.** This copy was rendered without the punkst binary or",
+        "without arrow, so the toy chunks below are shown but not run.\n")
+```
+
+# 1. What punkst adds
+
+The package's main path types cells against a reference: RCTD fits each
+cell as a mixture of reference profiles, and SPLIT purifies the counts.
+The answer can only be in the reference's vocabulary.
+
+[punkst](https://github.com/Yichen-Si/punkst), the successor of FICTURE,
+asks a different question. It uses neither a reference nor the
+segmentation:
+
+1. it lays a hexagonal grid over the transcripts and learns `K`
+   expression programmes (factors) from the hexagons, by LDA;
+2. it decodes every transcript: the probability of each factor, given its
+   gene and the factors around it;
+3. summing those probabilities over a cell's transcripts gives the cell's
+   mixture over the factors.
+
+Set beside RCTD, the factors show programmes the reference lacks, cells
+RCTD cannot call, and cells whose call rests on transcripts that the
+neighbourhood attributes to something else.
+
+`punkstFit()` runs this from a store and returns the section with the
+mixtures added. It is a thin layer: it calls the punkst binary with
+`system2()` and reads the store's transcripts with arrow, without Python.
+The design is in `inst/ADRs/punkst-thin-layer.md`, three of whose five
+open questions are still open.
+
+# 2. The binary
+
+punkst is a C++ program, not an R package. Build it from its repository
+(`cmake` with `-DFETCH_TBB=ON` needs nothing else on macOS; the ADR gives
+the recipe) and name the executable in the environment variable `PUNKST`,
+or put it on the `PATH`. The package never assumes a location.
+
+```{r binary, eval = FALSE}
+Sys.setenv(PUNKST = "/path/to/punkst/bin/punkst")
+```
+
+# 3. A simulated section
+
+The package ships a small simulated store, laid out as a SpatialData store
+is, as far as `punkstFit()` reads one: the transcripts in
+`points/transcripts/points.parquet`, and a section object standing in for
+`table()` of the store.
+
+```{r toy}
+toy <- system.file("extdata", "toy", "punkst_toy",
+                   package = "spatialDataJourneys")
+x <- readRDS(file.path(toy, "section.rds"))
+x
+```
+
+It has 900 cells in three vertical bands over 300 × 300 µm. Types A, B
+and C have disjoint 20-gene marker blocks. A cell's type is usually its
+band's (`domain`), but 15% of cells were given another type at random:
+
+```{r toy-truth}
+table(truth = x$truth, band = x$domain)
+```
+
+Those off-band cells are the test. A method that smoothed over space
+would call each band by its majority and miss them.
+
+# 4. The fit
+
+`punkstParams()` holds the settings. Lengths are in microns, the unit of
+Xenium's intrinsic coordinates. The defaults are a 12 µm hexagon grid and
+`K` = 12; the toy has three types, so we ask for three factors.
+
+```{r params}
+p <- punkstParams(n_topics = 3L)
+p
+```
+
+There is no seed argument. punkst takes one integer seed, which
+`punkstFit()` draws from R's random number stream and passes to the
+hexagon shuffle, the training and the decode. So `set.seed()` before the
+call makes the run reproducible, as it does for every other function in
+the package, and the seed drawn is recorded. It is drawn from 1 to 10^9:
+punkst replaces a seed of 0 or less with an unrecorded one of its own,
+and its training adds the epoch number to the seed in 32-bit arithmetic.
+
+A seed is not enough when a stage runs on several threads, since the
+threads' work can interleave differently from run to run. Each stage
+was tested on a 10,000-cell crop of the HER2+ section below, which spans
+several tiles, with one seed at 1, 2 and 4 threads:
+
+| stage | outcome |
+|---|---|
+| export, `pts2tiles`, `tiles2hex` | identical bytes at 1, 2 and 4 threads |
+| `topic-model --reproducible-init` | identical bytes at 1 and 4 threads, and on rerun (also on the whole section) |
+| `pixel-decode`, `tile-op` | identical bytes on rerun at a given thread count; across 1, 2 and 4 threads, per-cell probabilities within 1e-6, no top factor changed |
+
+`--reproducible-init` seeds each hexagon's initialisation separately.
+Without it, two 4-thread trainings with one seed gave different models.
+The decode's small differences across thread counts come from the order
+of floating-point sums. So a run reproduces exactly at the same
+`threads`, and to within 1e-6 at another.
+
+Each of the five punkst stages is cached under `tileCache()`, keyed on
+its inputs. Here the cache goes in `tempdir()`.
+
+```{r fit}
+cache <- tileCache(file.path(tempdir(), "punkst_vignette"))
+set.seed(1)
+y <- punkstFit(x, toy, p, cache = cache)
+```
+
+The result is the section with four columns added. `punkst_prob` is a
+cells × `K` matrix column, so it follows any subsetting of the cells:
+
+```{r columns}
+names(SummarizedExperiment::colData(y))
+head(round(y$punkst_prob, 3), 3)
+summary(y$punkst_top_prob)
+```
+
+One journey step records the run, including the seed drawn:
+
+```{r journey}
+j <- S4Vectors::metadata(y)$journey
+cat(j$step, strwrap(j$detail, 72, prefix = "  "), sep = "\n")
+```
+
+# 5. Did it find the types?
+
+Factors have no names; each is identified by its genes. The model is a
+gene × `K` matrix of pseudo-counts. Summed over each marker block, each
+factor puts most of its weight on one block:
+
+```{r model}
+m <- S4Vectors::metadata(y)$punkst$model
+block <- c("A", "B", "C")[(as.integer(sub("g", "", rownames(m))) - 1L) %/% 20L + 1L]
+round(rowsum(m, block) / rep(colSums(m), each = 3), 2)
+```
+
+Named by its block, the top factor of each cell can be set against the
+simulated type:
+
+```{r calls}
+lab <- rownames(rowsum(m, block))[apply(rowsum(m, block), 2, which.max)]
+call <- lab[as.integer(y$punkst_top)]
+table(truth = y$truth, punkst = call)
+off <- y$truth != y$domain
+c(in_band = mean(call[!off] == y$truth[!off]),
+  off_band = mean(call[off] == y$truth[off]))
+```
+
+The off-band cells are called by their own transcripts, not by their
+band.
+
+This depends on the model, and the model depends on the seed. Over R
+seeds 1 to 6 the toy gave 896, 878, 893, 601, 899 and 896 cells of 900
+correct; with seed 4 two types shared one factor. Trained with 20 seeds,
+3 models of 20 merged two types. A reproducible run is not necessarily a
+good one: check that the factors are distinct, as above, or compare
+fits from two seeds.
+
+Run again with the same R seed, every stage is read from the cache:
+
+```{r resume}
+set.seed(1)
+y2 <- punkstFit(x, toy, p, cache = cache)
+identical(y2$punkst_prob, y$punkst_prob)
+```
+
+# 6. What happens to the transcripts
+
+`punkstFit()` exports the transcripts from the store's Parquet with
+arrow, batch by batch, and keeps only:
+
+- genes of `rownames(x)`, so punkst and RCTD see the same panel. A
+  store's table holds no control probes, so this drops them too;
+- `qv >= min_qv` (default 20);
+- transcripts within `max_cell_diameter` of the bounding box of `x`'s
+  cells, so a section subset in R is fitted on its own region without a
+  cropped store.
+
+Each transcript's `cell_id` is matched to `colnames(x)`, in both Xenium
+conventions (integer with `-1` for unassigned; string with
+`"UNASSIGNED"`). Unassigned transcripts, and those of cells not in `x`,
+enter the model and the decode, since they describe the tissue, and are
+summed into no cell. The counts are kept:
+
+```{r export}
+S4Vectors::metadata(y)$punkst$export
+```
+
+`in_cells` matches the section's own counts, transcript for transcript:
+
+```{r export-check}
+sum(SummarizedExperiment::assay(x, "X"))
+```
+
+# 7. A real section: HER2+ breast cancer, replicate 1
+
+The chunks in this section are not run when the vignette is built: they
+need the 3.7 GB store of `her2posStore()` and take a few minutes. The
+results are those recorded on 2026-12-29 in
+`inst/ADRs/punkst-thin-layer.md` (test sequence, step 2).
+
+## 7.1 A crop first
+
+A crop is a quick test of a new store: of its `cell_id` convention (here
+Xenium 1.x, integer) and of the settings. No cropped store is needed:
+subset `x`, and only the transcripts around it are exported.
+
+```{r her2-crop, eval = FALSE}
+library(spatialdataR)
+st <- her2posStore()
+x <- table(readSpatialData(st, images = FALSE, labels = FALSE,
+                           shapes = FALSE, points = FALSE))
+xy <- SingleCellExperiment::reducedDim(x, "spatial")
+ix <- spatialDataJourneys:::.centralCells(xy, 10000)  # a square around the median
+set.seed(20261229)
+yc <- punkstFit(x[, ix], st, punkstParams(threads = 4L),
+                cache = tileCache("punkst_cache"))
+```
+
+The 10,000 cells, a 1.5 × 1.5 mm window, took 11 s; 2.26 M transcripts
+were exported in 2 s. Every cell was decoded, and `punkst_n_tx` equalled
+Xenium's own `transcript_counts` cell by cell: the integer `cell_id`s
+and the `-1` for unassigned transcripts were mapped correctly.
+
+## 7.2 The whole section
+
+```{r her2-full, eval = FALSE}
+set.seed(20261229)
+y <- punkstFit(x, st, punkstParams(threads = 4L),
+               cache = tileCache("punkst_cache"))
+```
+
+- 34.4 M transcripts (log10 N = 7.54) exported in 24 s; 3.2 min in all,
+  the decode taking 78 s and the model 8 s; 2.5 GB peak resident memory.
+- 164,734 of 167,780 cells decoded; median top-factor probability 0.77.
+- The decode leaves out molecules that no anchor of at least
+  `min_init_count` transcripts reaches. On Rep1 that is 19,384 of the
+  32.1 M transcripts in cells (0.06%), all in sparse tissue. The 3,046
+  undecoded cells are nearly empty (median 1 transcript).
+
+## 7.3 Naming the factors
+
+A factor's genes can be listed two ways: by their weight within the
+factor (what the factor is made of), or by the share of each gene's total
+that the factor holds (what is specific to it).
+
+```{r her2-genes, eval = FALSE}
+m <- S4Vectors::metadata(y)$punkst$model
+by_weight <- apply(sweep(m, 2, colSums(m), "/"), 2,
+                   function(v) names(sort(v, TRUE))[1:6])
+specific <- apply(sweep(m, 1, rowSums(m), "/") * (m > 50), 2,
+                  function(v) names(sort(v, TRUE))[1:6])
+```
+
+| factor | share | cells on top | specific genes | reading |
+|---|---|---|---|---|
+| F0 | 0.331 | 46,614 | CENPF ABCC11 FASN SERHL2 TOP2A STC1 | invasive tumour (ERBB2 47% of the factor) |
+| F1 | 0.158 | 24,507 | AGR3 CEACAM6 CEACAM8 SCGB2A1 SERPINA3 ESR1 | DCIS / luminal epithelium |
+| F2 | 0.078 | 10,885 | MEDAG MMP2 PDGFRA CRISPLD2 DPT CCDC80 | fibroblasts |
+| F3 | 0.072 | 28,589 | MS4A1 LTB CD3E IL7R PDCD1 GZMA | T and B lymphocytes |
+| F4 | 0.066 | 9,519 | GJB2 TAC1 LRRC15 PDGFRB ZEB1 POSTN | CAFs |
+| F5 | 0.052 | 6,887 | ADH1B ADIPOQ LEP SFRP4 LPL TIMP4 | adipose stroma |
+| F6 | 0.052 | 2,747 | (by weight: ERBB2 POSTN CCND1 ANKRD30A CEACAM6 LUM) | ERBB2 in stroma |
+| F7 | 0.049 | 7,314 | KRT6B KRT5 KRT16 KRT14 KRT23 PIGR | basal myoepithelium |
+| F8 | 0.049 | 9,407 | ITGAX APOC1 LYZ CD1C MNDA FCER1A | monocytes, dendritic cells |
+| F9 | 0.046 | 10,891 | CLEC14A RAMP2 KDR HOXD9 MMRN2 ESM1 | endothelium, perivascular |
+| F10 | 0.031 | 3,961 | CTSG MRC1 CD163 CD14 CPA3 MMP12 | macrophages, with mast cell genes |
+| F11 | 0.018 | 3,413 | CSF3 AHSP TNFRSF17 CRHBP SLAMF7 LILRA4 | plasma cells |
+
+Eight of the 12 factors match a factor of the crop closely (cosine of the
+gene profiles ≥ 0.93). The DCIS, adipose stroma, myoepithelial and
+ERBB2–stroma factors match less well, as programmes the central crop held
+too little of.
+
+## 7.4 Against RCTD
+
+Given an RCTD result `r` for the same section (from `rctdSplitTiled()`),
+the crosstab of RCTD's `first_type` against the top factor is one line;
+rejected cells are best kept apart.
+
+```{r her2-rctd, eval = FALSE}
+common <- intersect(colnames(y), colnames(r))
+ft <- as.character(r[, common]$first_type)
+ft[r[, common]$spot_class == "reject"] <- "(reject)"
+table(rctd = ft, punkst = y[, common]$punkst_top)
+```
+
+With the 10x Flex breast reference, most types fall in one factor: 15,223
+of the 15,397 invasive tumour cells in F0, 9,057 of the 9,376 CD4+ T
+cells in F3, 7,546 of 8,641 endothelial cells in F9. Where they do not,
+the split is informative:
+
+- **Stroma.** Flex's one "Stromal" type (41,170 cells) is divided among
+  the fibroblast (10,666), CAF (8,572) and adipose stroma (6,732)
+  factors.
+- **B cells** (5,458) divide between F3 (2,646) and F11 (2,464), the
+  lymphocyte and plasma-cell factors. Whether this follows the B cells'
+  surroundings or their own transcripts has not been checked.
+- **F6** mixes ERBB2 with stromal genes and is the top factor of 2,747
+  cells, 1,936 of which Flex calls "Stromal". Its cells lie about as near
+  tumour as the CAF cells do (median distance to the nearest F0 cell
+  115 µm, against 106 µm for CAFs and 283 µm for the other fibroblasts),
+  but not next to it. That fits ERBB2 in stroma between tumour nests
+  better than spillover from a neighbouring cell's segmentation.
+- **Rejects.** Of the 24,175 cells RCTD rejects with the Flex reference,
+  punkst puts 13,418 in the tumour factor and 5,550 in the DCIS factor.
+  With the Wu reference, 25,737 of 41,244. Most of the cells RCTD cannot
+  call are epithelial by their transcripts' neighbourhood.
+
+# 8. Settings still open
+
+Three questions of the ADR are open:
+
+- defaults for the hexagon size and `K` on a 300–500 gene panel and on
+  5K; on Rep1 one of 12 factors went to a mixture rather than a type, so
+  a larger `K` need not give more types; and how to guard against a
+  model that merges types for some seeds (section 5);
+- whether nuclear and cytoplasmic mixtures (`overlaps_nucleus`) should
+  become columns too;
+- whether the punkst build should be part of the cache key. The binary
+  reports no version; set `PUNKST_COMMIT` to the commit it was built from,
+  and `punkstFit()` records it in `metadata(y)$punkst`.
+
+# Session information
+
+```{r session, eval = TRUE}
+sessionInfo()
+```
