@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.24.
+Started 2026-12-10. Version 0.0.25.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -358,6 +358,17 @@ OSN, never in the package.
   fitted. Both are on OSN, with getters `xzbreast5kResult()` and
   `xzbreast5kReference()` (added 2026-12-29). Linux timings are in
   `inst/scripts/timing/README.md`.
+
+- **punkst: `inst/ADRs/punkst-thin-layer.md` (accepted in outline
+  2026-12-29).** Reference-free factor analysis (punkst, the FICTURE
+  successor) from the stores, as a thin layer in this package: no
+  reticulate, no Python, no dependency on punkstR (Vince's
+  `vjcitn/punkstR`, S7 classes, Python export; its logic is borrowed).
+  Binary through env var `PUNKST` (else `PATH`). Transcripts exported
+  with arrow from `points/transcripts/points.parquet`, with `cell_id`
+  mapped to the section's column index. Hexagon model first, then
+  `tile-op --annotate-cell` gives per-cell mixtures as `punkst_*`
+  colData columns plus one `.step()`. 5 open questions.
 
 - **Remote image stores: `inst/ADRs/remote-image-stores.md` (Proposed,
   2026-12-28).** Images in their own SpatialData store on S3 (OSN or R2),
