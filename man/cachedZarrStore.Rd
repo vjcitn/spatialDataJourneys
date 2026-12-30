@@ -33,9 +33,12 @@ archive or its single top-level directory (as when `XZARR/` itself was
 zipped).
 }
 \examples{
-\dontrun{
-path <- cachedZarrStore("https://.../XZARR.zip")
-sd <- spatialdataR::readSpatialData(path, images = FALSE)
+## the store behind xenpancStore()
+if (resourceCached("xenpancStore")) {
+    path <- cachedZarrStore(paste0("https://mghp.osn.xsede.org/",
+        "bir190004-bucket01/BiocXenZarr/xen2panc.zarr.zip"),
+        md5 = "8f6f8eeb0a3b30a26c97feffba008199")
+    print(list.files(path))
 }
 }
 \seealso{

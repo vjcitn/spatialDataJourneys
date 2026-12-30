@@ -23,9 +23,11 @@ charge) into the BiocFileCache and checks its MD5; later calls return the
 cached path. Pass the path to [seuratToReference()].
 }
 \examples{
-\dontrun{
-ref <- seuratToReference(xenpancReference(), labelCol = "CellType1",
-                         drop_types = "Endocrine")
+if (resourceCached("xenpancReference") &&
+    requireNamespace("SeuratObject", quietly = TRUE)) {
+    ref <- seuratToReference(xenpancReference(), labelCol = "CellType1",
+                             drop_types = "Endocrine")
+    print(table(ref$cell_type))
 }
 }
 \seealso{

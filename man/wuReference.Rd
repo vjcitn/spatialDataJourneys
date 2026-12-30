@@ -29,10 +29,11 @@ Open Storage Network into the BiocFileCache and checks its MD5; later
 calls return the cached path.
 }
 \examples{
-\dontrun{
-## downloads 405 MB on first use
-ref <- readRDS(wuReference())
-S4Vectors::metadata(ref)$labelCol <- "celltype_minor"
+if (resourceCached("wuReference")) {
+    ref <- readRDS(wuReference())
+    print(table(ref$celltype_major))
+    ## to fit at the finer level
+    S4Vectors::metadata(ref)$labelCol <- "celltype_minor"
 }
 }
 \seealso{

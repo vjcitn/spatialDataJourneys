@@ -31,9 +31,9 @@ RCTD is not deterministic. This is one run, made with
 same software should reproduce it.
 }
 \examples{
-\dontrun{
-## downloads 206 MB on first use
-res <- readRDS(xzbreast5kResult())
+if (resourceCached("xzbreast5kResult")) {
+    res <- readRDS(xzbreast5kResult())
+    print(table(res$spot_class))
 }
 }
 \seealso{

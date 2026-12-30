@@ -23,8 +23,11 @@ into the BiocFileCache and unzips it there, needing about 4.1 GB in
 total; later calls return the cached path.
 }
 \examples{
-\dontrun{
-sd <- spatialdataR::readSpatialData(xenpancStore(), images = FALSE)
+if (resourceCached("xenpancStore") &&
+    requireNamespace("spatialdataR", quietly = TRUE)) {
+    sd <- spatialdataR::readSpatialData(xenpancStore(), images = FALSE,
+        labels = FALSE, shapes = FALSE, points = FALSE)
+    print(spatialdataR::table(sd))
 }
 }
 \seealso{

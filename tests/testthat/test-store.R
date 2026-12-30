@@ -74,3 +74,38 @@ test_that(".cachedDownload finds an entry made by bfcadd(fpath = url)", {
     expect_identical(.cachedDownload(u, md5 = NULL, bfc = bfc, force = FALSE),
                      old)
 })
+
+test_that("resourceCached reports a cache hit, or says how to fill it", {
+    skip_if_not_installed("BiocFileCache")
+    bfc <- BiocFileCache::BiocFileCache(tempfile(), ask = FALSE)
+    expect_message(hit <- resourceCached("wuReference", bfc = bfc),
+                   "use wuReference\\(\\) to populate cache .* 0.4 GB\\.")
+    expect_false(hit)
+    expect_no_warning(suppressMessages(resourceCached("wuReference",
+                                                      bfc = bfc)))
+    ## an entry under the getter's URL is a hit, with no message
+    f <- tempfile(fileext = ".rds")
+    saveRDS(1, f)
+    BiocFileCache::bfcadd(bfc, rname = .osnResource("wuReference")$url,
+                          fpath = f, action = "copy")
+    expect_silent(hit <- resourceCached("wuReference", bfc = bfc))
+    expect_true(hit)
+    expect_error(resourceCached("noSuchGetter"), "no OSN resource")
+})
+
+test_that("resourceCached never creates the default cache", {
+    skip_if_not_installed("BiocFileCache")
+    d <- tempfile()
+    old <- BiocFileCache::getBFCOption("CACHE")
+    BiocFileCache::setBFCOption("CACHE", d)
+    on.exit(BiocFileCache::setBFCOption("CACHE", old))
+    expect_false(suppressMessages(resourceCached("xenpancStore")))
+    expect_false(dir.exists(d))
+})
+
+test_that("every exported getter is in the OSN table", {
+    expect_true(all(vapply(.osnResources$getter, exists, NA,
+                           envir = asNamespace("spatialDataJourneys"))))
+    expect_false(anyDuplicated(.osnResources$file) > 0L)
+    expect_true(all(grepl("^[0-9a-f]{32}$", .osnResources$md5)))
+})

@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.30.
+Started 2026-12-10. Version 0.0.31.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -31,9 +31,15 @@ Started 2026-12-10. Version 0.0.30.
   position. Use `out[i] <- list(value)` when the value may be `NULL`.
 - Never use UMAP. PCA for embedding views.
 - **Every exported function has an `@examples` that runs**, unless that is
-  truly impractical: a large download, or a fit that takes many minutes.
-  Then say why in a comment beside the `\dontrun{}` and point to a vignette
-  or script where it runs. Guard packages from Suggests with
+  truly impractical: a fit that takes many minutes. Then say why in a
+  comment beside the `\donttest{}` and point to a vignette or script where
+  it runs. **Large downloads are never `\dontrun{}`**: wrap the example in
+  `if (resourceCached("<getter>")) { }`. With the file cached it runs; without,
+  it gives only the message "use <getter>() to populate cache before running
+  this example; download will be <size> GB." (a message, no warning, no
+  download, no cache created). The getters' URLs, MD5s and sizes live in
+  one table, `.osnResources` in `R/store.R`; a new getter is a row there
+  plus `.osnGet("<name>", bfc, force)`. Guard packages from Suggests with
   `requireNamespace()`, use small or shipped data, print what matters
   explicitly (inside `if { }` only the last value prints), and run each
   example before committing.
@@ -220,11 +226,9 @@ OSN, never in the package.
 - **Examples.** Every exported function has a running `@examples`
   (backlog of 16 cleared 2026-12-25), each under 1 s, except:
   - `rctdSplitTiled`, a ~20 s toy fit in `\donttest{}`;
-  - `cachedZarrStore`, the `xenpanc*` getters, `her2posStore`,
-    `her2posRep2Store`, `xzbreast5kStore`, `xzbreast5kReference`,
-    `xzbreast5kResult`, `her2posFlexReference` and `wuReference`, in
-    `\dontrun{}`, since
-    each downloads hundreds of MB or more.
+  - `cachedZarrStore` and the ten OSN getters, under
+    `resourceCached()` (0.0.31): with the cache filled they take 1-5 s,
+    `xzbreast5kStore` 14 s (reading a 699,110-cell table).
   `cellTypeQC` and `purificationAudit` start from
   `inst/extdata/toy/toy_fit.rds` (40 KB): 3 simulated types, 300 cells,
   fitted by `rctdSplitTiled()`; its calls recover the simulated types

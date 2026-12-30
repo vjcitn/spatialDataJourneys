@@ -33,9 +33,11 @@ stain (18S) for 555,829 cells, by boundary stain (ATP1A1, CD45,
 E-cadherin) for 100,621, and by 5 µm nucleus expansion for 42,660.
 }
 \examples{
-\dontrun{
-## 2.2 GB download on first use
-sd <- spatialdataR::readSpatialData(xzbreast5kStore())
+if (resourceCached("xzbreast5kStore") &&
+    requireNamespace("spatialdataR", quietly = TRUE)) {
+    sd <- spatialdataR::readSpatialData(xzbreast5kStore(), images = FALSE,
+        labels = FALSE, shapes = FALSE, points = FALSE)
+    print(spatialdataR::table(sd))
 }
 }
 \seealso{

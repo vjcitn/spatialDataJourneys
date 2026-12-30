@@ -20,9 +20,12 @@
 #' @seealso `inst/scripts/make-XZARR.md` for the provenance of the store
 #'   used in the `xenpanc` vignette.
 #' @examples
-#' \dontrun{
-#' path <- cachedZarrStore("https://.../XZARR.zip")
-#' sd <- spatialdataR::readSpatialData(path, images = FALSE)
+#' ## the store behind xenpancStore()
+#' if (resourceCached("xenpancStore")) {
+#'     path <- cachedZarrStore(paste0("https://mghp.osn.xsede.org/",
+#'         "bir190004-bucket01/BiocXenZarr/xen2panc.zarr.zip"),
+#'         md5 = "8f6f8eeb0a3b30a26c97feffba008199")
+#'     print(list.files(path))
 #' }
 #' @export
 cachedZarrStore <- function(url, md5 = NULL, bfc = NULL, force = FALSE) {
@@ -116,6 +119,107 @@ cachedZarrStore <- function(url, md5 = NULL, bfc = NULL, force = FALSE) {
     sub[ok]
 }
 
+## The files on OSN that the getters return: one row per getter. `mb` is
+## the download size, quoted by resourceCached(); `zip` marks a zipped
+## store, unzipped by cachedZarrStore(). Add a row with each new getter.
+.osnResources <- data.frame(
+    getter = c("xenpancStore", "her2posStore", "her2posRep2Store",
+               "xzbreast5kStore", "xenpancReference", "xenpancResult",
+               "xzbreast5kReference", "her2posFlexReference", "wuReference",
+               "xzbreast5kResult"),
+    file = c("xen2panc.zarr.zip", "her2posbrcaXZarr.zip",
+             "her2posRep2.zarr.zip", "xzbr5k.zip",
+             "FullAtlas_3k_Geosketch.rds", "xenpanc_result_0.0.4.rds",
+             "ref_wu_5k.rds", "ref_her2pos_flex.rds",
+             "ref_wu_major_minor.rds", "xzbreast5k_wu_major_0.0.20.rds"),
+    md5 = c("8f6f8eeb0a3b30a26c97feffba008199",
+            "ec78ac4ebcbf8afb837767300229130a",
+            "1b173f8cceb443d4abaefdb997a1090a",
+            "a8214593fb2c7e6ac8b5d7ff77cd308b",
+            "c52879f2f65eadd0b476116218dc9d49",
+            "13a0a7ae9d8eeb83400c1212b36d4202",
+            "da0945b0172e76621c6d426f70f55b09",
+            "6104e6c400b755051c4533836bd5ae76",
+            "fa465d2fcfd19a075bd8121f82561164",
+            "8361a4acfc9738c6e0f9a6a364fd78cc"),
+    mb = c(2048, 3731, 3316, 2178, 262, 54, 84, 182, 405, 206),
+    zip = c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
+    stringsAsFactors = FALSE)
+.osnBase <- "https://mghp.osn.xsede.org/bir190004-bucket01/BiocXenZarr/"
+
+.osnResource <- function(getter) {
+    stopifnot(is.character(getter), length(getter) == 1L)
+    i <- match(getter, .osnResources$getter)
+    if (is.na(i))
+        stop("no OSN resource has getter ", sQuote(getter), "; known: ",
+             paste(.osnResources$getter, collapse = ", "), call. = FALSE)
+    r <- as.list(.osnResources[i, ])
+    r$url <- paste0(.osnBase, r$file)
+    r
+}
+
+## The body of every getter.
+.osnGet <- function(getter, bfc, force) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    r <- .osnResource(getter)
+    if (r$zip)
+        return(cachedZarrStore(r$url, md5 = r$md5, bfc = bfc, force = force))
+    .needPkg("BiocFileCache", "cache the downloaded file")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(r$url, md5 = r$md5, bfc = bfc, force = force)
+}
+
+#' Is a getter's download already in the cache?
+#'
+#' For examples and vignettes that need one of the large files on the Open
+#' Storage Network. `resourceCached("wuReference")` returns `TRUE` when the
+#' file [wuReference()] returns is already in the BiocFileCache, so the
+#' getter will not download. Otherwise it returns `FALSE` with a message,
+#' not a warning, naming the call that fills the cache and the size of the
+#' download. Wrap the example in `if (resourceCached(...)) { }`: where the
+#' cache is empty, it then does nothing but say how to fill it.
+#'
+#' It never downloads, and never creates a cache: when `bfc` is `NULL` and
+#' the default BiocFileCache does not exist yet, the answer is `FALSE`.
+#' A cached zip that is not yet unzipped counts as cached, since the getter
+#' then needs no download.
+#'
+#' @param getter character(1), the name of a getter: `"xenpancStore"`,
+#'   `"her2posStore"`, `"her2posRep2Store"`, `"xzbreast5kStore"`,
+#'   `"xenpancReference"`, `"xenpancResult"`, `"xzbreast5kReference"`,
+#'   `"her2posFlexReference"`, `"wuReference"` or `"xzbreast5kResult"`.
+#' @inheritParams cachedZarrStore
+#' @return logical(1).
+#' @examples
+#' resourceCached("wuReference")
+#' ## in an empty cache, only the message
+#' resourceCached("wuReference",
+#'     bfc = if (requireNamespace("BiocFileCache", quietly = TRUE))
+#'         BiocFileCache::BiocFileCache(tempfile(), ask = FALSE))
+#' @export
+resourceCached <- function(getter, bfc = NULL) {
+    r <- .osnResource(getter)
+    hit <- FALSE
+    if (requireNamespace("BiocFileCache", quietly = TRUE)) {
+        if (is.null(bfc)) {
+            dir <- BiocFileCache::getBFCOption("CACHE")
+            if (file.exists(file.path(dir, "BiocFileCache.sqlite")))
+                bfc <- BiocFileCache::BiocFileCache(dir, ask = FALSE)
+        }
+        if (!is.null(bfc)) {
+            q <- BiocFileCache::bfcquery(bfc, r$url,
+                                         field = c("rname", "fpath"),
+                                         exact = TRUE)
+            hit <- nrow(q) > 0L &&
+                file.exists(BiocFileCache::bfcrpath(bfc, rids = q$rid[1L]))
+        }
+    }
+    if (!hit)
+        message("use ", getter, "() to populate cache before running this ",
+                "example; download will be ", signif(r$mb / 1000, 2), " GB.")
+    hit
+}
+
 #' The PDAC Xenium store used in the xenpanc vignette
 #'
 #' Returns the path of `XZARR`, a SpatialData Zarr store made from 10x
@@ -129,15 +233,15 @@ cachedZarrStore <- function(url, md5 = NULL, bfc = NULL, force = FALSE) {
 #' @return character(1), the path of the unzipped `XZARR` store.
 #' @seealso `inst/scripts/make-XZARR.md` for how the store was made.
 #' @examples
-#' \dontrun{
-#' sd <- spatialdataR::readSpatialData(xenpancStore(), images = FALSE)
+#' if (resourceCached("xenpancStore") &&
+#'     requireNamespace("spatialdataR", quietly = TRUE)) {
+#'     sd <- spatialdataR::readSpatialData(xenpancStore(), images = FALSE,
+#'         labels = FALSE, shapes = FALSE, points = FALSE)
+#'     print(spatialdataR::table(sd))
 #' }
 #' @export
 xenpancStore <- function(bfc = NULL, force = FALSE)
-    cachedZarrStore(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/xen2panc.zarr.zip"),
-                    md5 = "8f6f8eeb0a3b30a26c97feffba008199",
-                    bfc = bfc, force = force)
+    .osnGet("xenpancStore", bfc, force)
 
 #' The HER2+ breast cancer Xenium store (Janesick et al., Replicate 1)
 #'
@@ -160,16 +264,15 @@ xenpancStore <- function(bfc = NULL, force = FALSE)
 #' @seealso `inst/scripts/make-her2pos-store.md` for what is known of how
 #'   the store was made.
 #' @examples
-#' \dontrun{
-#' ## 3.7 GB download on first use
-#' sd <- spatialdataR::readSpatialData(her2posStore(), images = FALSE)
+#' if (resourceCached("her2posStore") &&
+#'     requireNamespace("spatialdataR", quietly = TRUE)) {
+#'     sd <- spatialdataR::readSpatialData(her2posStore(), images = FALSE,
+#'         labels = FALSE, shapes = FALSE, points = FALSE)
+#'     print(spatialdataR::table(sd))
 #' }
 #' @export
 her2posStore <- function(bfc = NULL, force = FALSE)
-    cachedZarrStore(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/her2posbrcaXZarr.zip"),
-                    md5 = "ec78ac4ebcbf8afb837767300229130a",
-                    bfc = bfc, force = force)
+    .osnGet("her2posStore", bfc, force)
 
 #' The HER2+ breast cancer Xenium store (Janesick et al., Replicate 2)
 #'
@@ -190,16 +293,15 @@ her2posStore <- function(bfc = NULL, force = FALSE)
 #' @seealso `inst/scripts/make-her2pos-rep2-store.md` for how the store was
 #'   made, by `inst/scripts/stores/xenium-to-store.R`.
 #' @examples
-#' \dontrun{
-#' ## 3.3 GB download on first use
-#' sd <- spatialdataR::readSpatialData(her2posRep2Store(), images = FALSE)
+#' if (resourceCached("her2posRep2Store") &&
+#'     requireNamespace("spatialdataR", quietly = TRUE)) {
+#'     sd <- spatialdataR::readSpatialData(her2posRep2Store(), images = FALSE,
+#'         labels = FALSE, shapes = FALSE, points = FALSE)
+#'     print(spatialdataR::table(sd))
 #' }
 #' @export
 her2posRep2Store <- function(bfc = NULL, force = FALSE)
-    cachedZarrStore(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/her2posRep2.zarr.zip"),
-                    md5 = "1b173f8cceb443d4abaefdb997a1090a",
-                    bfc = bfc, force = force)
+    .osnGet("her2posRep2Store", bfc, force)
 
 #' The Xenium Prime 5K breast cancer store
 #'
@@ -224,16 +326,15 @@ her2posRep2Store <- function(bfc = NULL, force = FALSE)
 #' @seealso `inst/scripts/make-XZBREAST5K.md` for how the store was made;
 #'   `inst/scripts/timing/` for timing RCTD on it.
 #' @examples
-#' \dontrun{
-#' ## 2.2 GB download on first use
-#' sd <- spatialdataR::readSpatialData(xzbreast5kStore())
+#' if (resourceCached("xzbreast5kStore") &&
+#'     requireNamespace("spatialdataR", quietly = TRUE)) {
+#'     sd <- spatialdataR::readSpatialData(xzbreast5kStore(), images = FALSE,
+#'         labels = FALSE, shapes = FALSE, points = FALSE)
+#'     print(spatialdataR::table(sd))
 #' }
 #' @export
 xzbreast5kStore <- function(bfc = NULL, force = FALSE)
-    cachedZarrStore(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/xzbr5k.zip"),
-                    md5 = "a8214593fb2c7e6ac8b5d7ff77cd308b",
-                    bfc = bfc, force = force)
+    .osnGet("xzbreast5kStore", bfc, force)
 
 #' The single-cell reference used in the xenpanc vignette
 #'
@@ -248,20 +349,15 @@ xzbreast5kStore <- function(bfc = NULL, force = FALSE)
 #' @return character(1), the path of the cached `.rds` file.
 #' @seealso `inst/scripts/make-reference.md` for where the file comes from.
 #' @examples
-#' \dontrun{
-#' ref <- seuratToReference(xenpancReference(), labelCol = "CellType1",
-#'                          drop_types = "Endocrine")
+#' if (resourceCached("xenpancReference") &&
+#'     requireNamespace("SeuratObject", quietly = TRUE)) {
+#'     ref <- seuratToReference(xenpancReference(), labelCol = "CellType1",
+#'                              drop_types = "Endocrine")
+#'     print(table(ref$cell_type))
 #' }
 #' @export
-xenpancReference <- function(bfc = NULL, force = FALSE) {
-    stopifnot(is.logical(force), length(force) == 1L)
-    .needPkg("BiocFileCache", "cache the downloaded reference")
-    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/FullAtlas_3k_Geosketch.rds"),
-                    md5 = "c52879f2f65eadd0b476116218dc9d49",
-                    bfc = bfc, force = force)
-}
+xenpancReference <- function(bfc = NULL, force = FALSE)
+    .osnGet("xenpancReference", bfc, force)
 
 #' The fitted result of the xenpanc vignette
 #'
@@ -284,19 +380,13 @@ xenpancReference <- function(bfc = NULL, force = FALSE) {
 #' @return character(1), the path of the cached `.rds` file.
 #' @seealso `inst/scripts/make-result.md` for how the result was made.
 #' @examples
-#' \dontrun{
-#' res <- readRDS(xenpancResult())
+#' if (resourceCached("xenpancResult")) {
+#'     res <- readRDS(xenpancResult())
+#'     print(table(res$spot_class))
 #' }
 #' @export
-xenpancResult <- function(bfc = NULL, force = FALSE) {
-    stopifnot(is.logical(force), length(force) == 1L)
-    .needPkg("BiocFileCache", "cache the downloaded result")
-    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/xenpanc_result_0.0.4.rds"),
-                    md5 = "13a0a7ae9d8eeb83400c1212b36d4202",
-                    bfc = bfc, force = force)
-}
+xenpancResult <- function(bfc = NULL, force = FALSE)
+    .osnGet("xenpancResult", bfc, force)
 
 #' The Wu breast atlas reference restricted to the 5K breast panel
 #'
@@ -314,20 +404,13 @@ xenpancResult <- function(bfc = NULL, force = FALSE) {
 #' @seealso `inst/scripts/references/build_wu_5k.R`, which built it, and
 #'   `inst/scripts/make-xzbreast5k-result.md`.
 #' @examples
-#' \dontrun{
-#' ## downloads 84 MB on first use
-#' ref <- readRDS(xzbreast5kReference())
+#' if (resourceCached("xzbreast5kReference")) {
+#'     ref <- readRDS(xzbreast5kReference())
+#'     print(table(ref$celltype_major))
 #' }
 #' @export
-xzbreast5kReference <- function(bfc = NULL, force = FALSE) {
-    stopifnot(is.logical(force), length(force) == 1L)
-    .needPkg("BiocFileCache", "cache the downloaded reference")
-    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/ref_wu_5k.rds"),
-                    md5 = "da0945b0172e76621c6d426f70f55b09",
-                    bfc = bfc, force = force)
-}
+xzbreast5kReference <- function(bfc = NULL, force = FALSE)
+    .osnGet("xzbreast5kReference", bfc, force)
 
 #' The Chromium Flex reference from the HER2+ Xenium block
 #'
@@ -347,20 +430,13 @@ xzbreast5kReference <- function(bfc = NULL, force = FALSE) {
 #' @seealso `inst/scripts/references/build_breast_refs.R`, which built it
 #'   from GEO, and [wuReference()].
 #' @examples
-#' \dontrun{
-#' ## downloads 182 MB on first use
-#' ref <- readRDS(her2posFlexReference())
+#' if (resourceCached("her2posFlexReference")) {
+#'     ref <- readRDS(her2posFlexReference())
+#'     print(table(ref$Annotation))
 #' }
 #' @export
-her2posFlexReference <- function(bfc = NULL, force = FALSE) {
-    stopifnot(is.logical(force), length(force) == 1L)
-    .needPkg("BiocFileCache", "cache the downloaded reference")
-    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/ref_her2pos_flex.rds"),
-                    md5 = "6104e6c400b755051c4533836bd5ae76",
-                    bfc = bfc, force = force)
-}
+her2posFlexReference <- function(bfc = NULL, force = FALSE)
+    .osnGet("her2posFlexReference", bfc, force)
 
 #' The Wu breast cancer atlas reference, at two label levels
 #'
@@ -382,21 +458,15 @@ her2posFlexReference <- function(bfc = NULL, force = FALSE) {
 #' @seealso `inst/scripts/references/build_breast_refs.R`, which built it
 #'   from GEO, and [her2posFlexReference()].
 #' @examples
-#' \dontrun{
-#' ## downloads 405 MB on first use
-#' ref <- readRDS(wuReference())
-#' S4Vectors::metadata(ref)$labelCol <- "celltype_minor"
+#' if (resourceCached("wuReference")) {
+#'     ref <- readRDS(wuReference())
+#'     print(table(ref$celltype_major))
+#'     ## to fit at the finer level
+#'     S4Vectors::metadata(ref)$labelCol <- "celltype_minor"
 #' }
 #' @export
-wuReference <- function(bfc = NULL, force = FALSE) {
-    stopifnot(is.logical(force), length(force) == 1L)
-    .needPkg("BiocFileCache", "cache the downloaded reference")
-    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/ref_wu_major_minor.rds"),
-                    md5 = "fa465d2fcfd19a075bd8121f82561164",
-                    bfc = bfc, force = force)
-}
+wuReference <- function(bfc = NULL, force = FALSE)
+    .osnGet("wuReference", bfc, force)
 
 #' The fitted result for the whole 5K breast section
 #'
@@ -420,17 +490,10 @@ wuReference <- function(bfc = NULL, force = FALSE) {
 #'   made, and the R session that made it, beside it on OSN as
 #'   `xzbreast5k_wu_major_0.0.20_session.txt`.
 #' @examples
-#' \dontrun{
-#' ## downloads 206 MB on first use
-#' res <- readRDS(xzbreast5kResult())
+#' if (resourceCached("xzbreast5kResult")) {
+#'     res <- readRDS(xzbreast5kResult())
+#'     print(table(res$spot_class))
 #' }
 #' @export
-xzbreast5kResult <- function(bfc = NULL, force = FALSE) {
-    stopifnot(is.logical(force), length(force) == 1L)
-    .needPkg("BiocFileCache", "cache the downloaded result")
-    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
-                           "BiocXenZarr/xzbreast5k_wu_major_0.0.20.rds"),
-                    md5 = "8361a4acfc9738c6e0f9a6a364fd78cc",
-                    bfc = bfc, force = force)
-}
+xzbreast5kResult <- function(bfc = NULL, force = FALSE)
+    .osnGet("xzbreast5kResult", bfc, force)

@@ -27,9 +27,9 @@ from the Open Storage Network into the BiocFileCache and checks its MD5;
 later calls return the cached path.
 }
 \examples{
-\dontrun{
-## downloads 182 MB on first use
-ref <- readRDS(her2posFlexReference())
+if (resourceCached("her2posFlexReference")) {
+    ref <- readRDS(her2posFlexReference())
+    print(table(ref$Annotation))
 }
 }
 \seealso{

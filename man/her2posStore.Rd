@@ -31,9 +31,11 @@ It follows Xenium 1.x conventions, which differ from those of the
 pancreas store: integer `cell_id`, `-1` for unassigned transcripts.
 }
 \examples{
-\dontrun{
-## 3.7 GB download on first use
-sd <- spatialdataR::readSpatialData(her2posStore(), images = FALSE)
+if (resourceCached("her2posStore") &&
+    requireNamespace("spatialdataR", quietly = TRUE)) {
+    sd <- spatialdataR::readSpatialData(her2posStore(), images = FALSE,
+        labels = FALSE, shapes = FALSE, points = FALSE)
+    print(spatialdataR::table(sd))
 }
 }
 \seealso{

@@ -28,9 +28,11 @@ checks its MD5 and unzips it there, needing about 7 GB in total; later
 calls return the cached path.
 }
 \examples{
-\dontrun{
-## 3.3 GB download on first use
-sd <- spatialdataR::readSpatialData(her2posRep2Store(), images = FALSE)
+if (resourceCached("her2posRep2Store") &&
+    requireNamespace("spatialdataR", quietly = TRUE)) {
+    sd <- spatialdataR::readSpatialData(her2posRep2Store(), images = FALSE,
+        labels = FALSE, shapes = FALSE, points = FALSE)
+    print(spatialdataR::table(sd))
 }
 }
 \seealso{

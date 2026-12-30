@@ -32,8 +32,9 @@ that seed and the same software should reproduce it; a re-fit without
 it will differ in a few hundred cells.
 }
 \examples{
-\dontrun{
-res <- readRDS(xenpancResult())
+if (resourceCached("xenpancResult")) {
+    res <- readRDS(xenpancResult())
+    print(table(res$spot_class))
 }
 }
 \seealso{

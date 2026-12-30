@@ -25,9 +25,9 @@ Storage Network into the BiocFileCache and checks its MD5; later calls
 return the cached path.
 }
 \examples{
-\dontrun{
-## downloads 84 MB on first use
-ref <- readRDS(xzbreast5kReference())
+if (resourceCached("xzbreast5kReference")) {
+    ref <- readRDS(xzbreast5kReference())
+    print(table(ref$celltype_major))
 }
 }
 \seealso{
