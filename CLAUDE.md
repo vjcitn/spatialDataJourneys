@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.33.
+Started 2026-12-10. Version 0.0.34.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -78,9 +78,10 @@ Started 2026-12-10. Version 0.0.33.
   assay `"X"` (or the coordinates) as a Zarr-backed DelayedArray, a result
   keeping it fails `saveRDS()` ("contains out-of-memory data"); a 66-min
   Rep2 fit on Linux died at its last line this way (2026-12-30). Since
-  0.0.33 `rctdSplitTiled()` passes its result through `.inMemory()`
-  (`R/assert.R`), which puts the in-memory counts it already holds in
-  their assay and realises any other delayed assay or reducedDim. Any new
+  0.0.33 `rctdSplitTiled()`, and since 0.0.34 `punkstFit()`, pass their
+  results through `.inMemory()`
+  (`R/assert.R`), which realises any delayed assay or reducedDim
+  (`rctdSplitTiled()` hands it the counts it already holds). Any new
   function returning the input plus columns should do the same.
 - **spatialdataR 1.0.0 has no write path; devel does.** `writeTable(x, i)`
   (PR #301, merged 2026-12-14, needs Rarr >= 2.3.11) rewrites an EXISTING
@@ -167,7 +168,8 @@ ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
 `test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179), and
 `test-downsample.R` brought the total to 200, and the tuning parameters
 (0.0.24) to 236, and `test-punkst.R` (51, needing `PUNKST`) to 287, and
-`test-inmemory.R` (0.0.33, 14) to 312 on 2026-12-30, all passing. With
+`test-inmemory.R` (0.0.33-0.0.34, 19, 5 needing `PUNKST`) to 317 on
+2026-12-30, all passing. With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 
@@ -451,8 +453,8 @@ OSN, never in the package.
   `data.frame`s become `DFrame`s) or HDF5SE (sparse stored dense by
   default); results written into a store copy with `writeTable()`; or
   upstream (no Zarr counterpart of `saveHDF5SummarizedExperiment()`
-  exists; alabaster has no Zarr backend). `punkstFit()` is undecided.
-  6 open questions.
+  exists; alabaster has no Zarr backend). `punkstFit()` realises too
+  (0.0.34, decided by Vince). 6 open questions.
 
 - **Stores on OSN** (`BiocXenZarr/` in `bir190004-bucket01`), each with a
   getter built on `cachedZarrStore()`: download once into BiocFileCache,

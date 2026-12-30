@@ -1,7 +1,8 @@
 # ADR: Saving results whose input was read from a Zarr store
 
-- **Status:** Proposed. Raised by Vince on 2026-12-30. One part was done
-  before this note (0.0.33, below); the rest is undecided.
+- **Status:** Proposed. Raised by Vince on 2026-12-30. Option A is
+  applied to both fitting functions (0.0.33, 0.0.34, below); the rest is
+  undecided.
 - **Date:** 2026-12-30
 - **Related:** `.inMemory()` in `R/assert.R` and its test
   `tests/testthat/test-inmemory.R`; `inst/scripts/fits/README.md`;
@@ -65,6 +66,13 @@ checks the repair.
 
 This settles what `rctdSplitTiled()` returns: a result that holds its own
 data. It does not settle the general question below.
+
+**0.0.34, decided by Vince on 2026-12-30:** `punkstFit()` does the same,
+`.inMemory(x[, keep])`. It never reads the counts itself, so here
+realisation is a real cost when the input is out of memory: at most
+log10(B) = 8.9 (the 5K section, below), what spatialdataR 1.0.0 loads
+anyway. `test-inmemory.R` fits the punkst toy from an HDF5-backed copy of
+its section and gets the in-memory fit's probabilities exactly.
 
 ## What was established (2026-12-30, on the Mac)
 
@@ -201,9 +209,7 @@ only to be ruled out.
 ## Recommendation (for discussion)
 
 1. **Keep A for `rctdSplitTiled()`.** The data are in memory anyway.
-2. **Decide `punkstFit()` separately.** Either realise there too, which
-   is simple, costs log10(B) = 8.9 at most, and matches 1.0.0's
-   behaviour. Or leave it delayed and document B.
+2. **`punkstFit()` realises too** (decided; done in 0.0.34).
 3. **Treat C as the interchange path.** Settle what of `metadata()`
    travels, then turn `write_calls.R` into an exported function only
    once #312 is fixed upstream.

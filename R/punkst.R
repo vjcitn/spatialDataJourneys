@@ -328,7 +328,10 @@ punkstParams <- function(hex_grid_dist = 12, n_topics = 12L, n_epochs = 2L,
 #'   \code{K} pseudo-counts), the parameters, the seed, the export counts,
 #'   the cache entry and the punkst commit (from the environment variable
 #'   \code{PUNKST_COMMIT}, if set; the binary reports no version). One
-#'   journey step records the run.
+#'   journey step records the run. Assays and \code{reducedDims} are
+#'   returned in memory, realised if \code{x} held them out of memory
+#'   (as a store read by devel spatialdataR does), so \code{saveRDS()}
+#'   accepts the result.
 #' @examples
 #' toy <- system.file("extdata", "toy", "punkst_toy",
 #'                    package = "spatialDataJourneys")
@@ -463,7 +466,9 @@ punkstFit <- function(x, store, params = punkstParams(),
     nq <- rc$n[rc$cell <= ncol(x)][o]
     keep <- keep[o]
     dimnames(P) <- list(colnames(x)[keep], fac)
-    out <- x[, keep]
+    ## Out-of-memory assays (a Zarr-backed "X" from devel spatialdataR)
+    ## are realised, so the result survives saveRDS(); see .inMemory().
+    out <- .inMemory(x[, keep])
     cd <- SummarizedExperiment::colData(out)
     cd[[added[1L]]] <- P
     tk <- max.col(P, ties.method = "first")

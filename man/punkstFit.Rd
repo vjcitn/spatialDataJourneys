@@ -64,7 +64,10 @@ its Parquet transcript table.}
   \code{K} pseudo-counts), the parameters, the seed, the export counts,
   the cache entry and the punkst commit (from the environment variable
   \code{PUNKST_COMMIT}, if set; the binary reports no version). One
-  journey step records the run.
+  journey step records the run. Assays and \code{reducedDims} are
+  returned in memory, realised if \code{x} held them out of memory
+  (as a store read by devel spatialdataR does), so \code{saveRDS()}
+  accepts the result.
 }
 \description{
 Runs punkst on a section's transcripts and adds, for each cell, its

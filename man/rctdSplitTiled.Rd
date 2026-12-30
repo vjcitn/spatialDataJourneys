@@ -72,6 +72,9 @@ outputs are kept alongside, prefixed \code{rctd_}: \code{first_class},
 \code{second_class}, \code{conv_all}, \code{conv_doublet},
 \code{min_score}, \code{singlet_score}, and the matrix columns
 \code{weights_full} and \code{weights_unconfident}.
+Assays and \code{reducedDims} are returned in memory, realised if
+\code{x} held them out of memory (as a store read by devel spatialdataR
+does), so \code{saveRDS()} accepts the result.
 
 Per-tile diagnostics -- cells, timings, \code{sigma}, where sigma was
 read from, and peak memory -- are in \code{metadata(x)$tiles}. Per-tile
