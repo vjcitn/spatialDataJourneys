@@ -443,6 +443,17 @@ OSN, never in the package.
   `_read_multiscale()` reads the element. 7 open questions; write no
   code from it until they are settled.
 
+- **Saving results: `inst/ADRs/result-serialization.md` (Proposed,
+  2026-12-30).** Prompted by the Rep2 `saveRDS()` failure (devel
+  spatialdataR `5d68fd0` reads `"X"` out of memory). Options: results hold
+  their data (`.inMemory()`, done for `rctdSplitTiled()` in 0.0.33);
+  delayed assays saved with alabaster (round-trips a whole result; nested
+  `data.frame`s become `DFrame`s) or HDF5SE (sparse stored dense by
+  default); results written into a store copy with `writeTable()`; or
+  upstream (no Zarr counterpart of `saveHDF5SummarizedExperiment()`
+  exists; alabaster has no Zarr backend). `punkstFit()` is undecided.
+  6 open questions.
+
 - **Stores on OSN** (`BiocXenZarr/` in `bir190004-bucket01`), each with a
   getter built on `cachedZarrStore()`: download once into BiocFileCache,
   MD5 checked before caching, unzipped beside the zip. `xenpancStore()`
