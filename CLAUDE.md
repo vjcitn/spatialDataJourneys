@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.32.
+Started 2026-12-10. Version 0.0.33.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -74,6 +74,14 @@ Started 2026-12-10. Version 0.0.32.
   `.countsName()` / `.coordsOf()` in `R/assert.R` resolve these; results
   keep the input's class (`x[g, cells]` plus columns). `asSpatialExperiment()`
   was removed on 2026-12-11 by decision — do not reintroduce a coercion step.
+- **A section's counts may be out of memory.** Where spatialdataR reads
+  assay `"X"` (or the coordinates) as a Zarr-backed DelayedArray, a result
+  keeping it fails `saveRDS()` ("contains out-of-memory data"); a 66-min
+  Rep2 fit on Linux died at its last line this way (2026-12-30). Since
+  0.0.33 `rctdSplitTiled()` passes its result through `.inMemory()`
+  (`R/assert.R`), which puts the in-memory counts it already holds in
+  their assay and realises any other delayed assay or reducedDim. Any new
+  function returning the input plus columns should do the same.
 - **spatialdataR 1.0.0 has no write path; devel does.** `writeTable(x, i)`
   (PR #301, merged 2026-12-14, needs Rarr >= 2.3.11) rewrites an EXISTING
   version-0.2 table in place via anndataR. Demonstrated 2026-12-17 with
@@ -158,7 +166,8 @@ ran 163 expectations and all passed: `test-ontology.R` 46, `test-params.R`
 42, `test-reference.R` 30, `test-store.R` 17, `test-tiles.R` 16,
 `test-timing.R` 12. On 2026-12-29 `test-warnings.R` added 16 (179), and
 `test-downsample.R` brought the total to 200, and the tuning parameters
-(0.0.24) to 236, and `test-punkst.R` (51, needing `PUNKST`) to 287. With
+(0.0.24) to 236, and `test-punkst.R` (51, needing `PUNKST`) to 287, and
+`test-inmemory.R` (0.0.33, 14) to 312 on 2026-12-30, all passing. With
 `SDJ_CL_DB` naming a full `cl.db`, `test-ontology.R` repeats its query tests
 on it (66).
 

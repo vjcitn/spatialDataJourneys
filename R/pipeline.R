@@ -787,7 +787,7 @@ rctdSplitTiled <- function(x, reference,
 
     ## The input object itself, restricted, so its class, assays, colData
     ## and metadata (journey included) carry through untouched.
-    out <- x[g, cells]
+    out <- .inMemory(x[g, cells], an, cnt[g, cells, drop = FALSE])
     if (!is.null(pur))
         SummarizedExperiment::assay(out, "purified") <- .asDgC(pur)
     out$tile <- cd$tile

@@ -131,3 +131,28 @@
     if (methods::is(m, "dgCMatrix")) return(m)
     methods::as(methods::as(m, "CsparseMatrix"), "dgCMatrix")
 }
+
+## A result must survive saveRDS(). A section read from a store can hold
+## its counts, and its coordinates, as Zarr-backed DelayedArrays (devel
+## spatialdataR does); a result keeping them would point into the cache,
+## and BiocGenerics' saveRDS() refuses it ("contains out-of-memory data").
+## `an`/`counts` replace that assay with a copy already in memory; every
+## other assay and reducedDim that is neither a base matrix nor a Matrix
+## class is realised. Values are unchanged.
+#' @noRd
+.inMemory <- function(x, an = NULL, counts = NULL) {
+    held <- function(m) is.matrix(m) || methods::is(m, "Matrix")
+    if (!is.null(an)) SummarizedExperiment::assay(x, an, withDimnames = FALSE) <- counts
+    for (a in SummarizedExperiment::assayNames(x)) {
+        m <- SummarizedExperiment::assay(x, a, withDimnames = FALSE)
+        if (!held(m))
+            SummarizedExperiment::assay(x, a, withDimnames = FALSE) <- .asDgC(m)
+    }
+    if (methods::is(x, "SingleCellExperiment"))
+        for (r in SingleCellExperiment::reducedDimNames(x)) {
+            m <- SingleCellExperiment::reducedDim(x, r, withDimnames = FALSE)
+            if (!held(m))
+                SingleCellExperiment::reducedDim(x, r, withDimnames = FALSE) <- as.matrix(m)
+        }
+    x
+}

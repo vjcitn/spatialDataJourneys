@@ -56,8 +56,8 @@ suppressPackageStartupMessages({
     library(spatialDataJourneys); library(spatialdataR)
     library(SingleCellExperiment)
 })
-if (packageVersion("spatialDataJourneys") < "0.0.30")
-    stop("needs spatialDataJourneys >= 0.0.30 (reference getters)")
+if (packageVersion("spatialDataJourneys") < "0.0.33")
+    stop("needs spatialDataJourneys >= 0.0.33 (reference getters; results that saveRDS() accepts)")
 
 ref_dir <- Sys.getenv("SDJ_REF_DIR")
 cores   <- as.integer(need("SDJ_CORES"))

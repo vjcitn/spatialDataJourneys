@@ -25,7 +25,15 @@ SDJ_CORES=8 /usr/bin/time -v \
 
 Collect `her2posRep2_<ref>_<version>.rds`, the `_session.txt` files,
 `her2posRep2_rctd_summary.tsv` and the log. The `cache_<ref>/`
-directories are only for resuming.
+directories are only for resuming: rerun the same command in the same
+directory and fitted tiles and SPLIT are read back, not refitted.
+
+Before 0.0.33 the script could fit and then fail at `saveRDS()` ("This
+SingleCellExperiment object contains out-of-memory data"): where
+spatialdataR reads the counts as a Zarr-backed DelayedArray, the result
+kept it. `rctdSplitTiled()` now returns its assays and reducedDims in
+memory. After such a failure, update the package and rerun; the cache
+makes the rerun take minutes.
 
 Expected time, scaled from Rep1 by cell count (71%) on a Mac at
 `max_cores = 2`: about 50 min each for Flex and Wu major and 2.5-3 h for
