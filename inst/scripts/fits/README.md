@@ -11,14 +11,15 @@ each reference.
 
 The references are `ref_her2pos_flex.rds` (182 MB) and
 `ref_wu_major_minor.rds` (405 MB), built by
-`../references/build_breast_refs.R`. The Wu file holds both label levels,
-and the script fits `wu` and `wu_minor` from it by setting `labelCol`.
-Their counts and labels are identical to the files the Rep1 fits used. Until they are on
-OSN, copy them to the machine; the script checks their MD5s. Then, from
-an empty directory:
+`../references/build_breast_refs.R` and fetched from OSN by
+`her2posFlexReference()` and `wuReference()` on first use. The Wu file
+holds both label levels, and the script fits `wu` and `wu_minor` from it
+by setting `labelCol`. Their counts and labels are identical to the files
+the Rep1 fits used. `SDJ_REF_DIR` may name a directory of local copies
+instead (same MD5s). From an empty directory:
 
 ```sh
-SDJ_REF_DIR=/path/to/refs SDJ_CORES=8 /usr/bin/time -v \
+SDJ_CORES=8 /usr/bin/time -v \
     Rscript her2pos-rep2-rctd.R > rep2_rctd.log 2>&1
 ```
 

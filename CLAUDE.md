@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.29.
+Started 2026-12-10. Version 0.0.30.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -221,8 +221,9 @@ OSN, never in the package.
   (backlog of 16 cleared 2026-12-25), each under 1 s, except:
   - `rctdSplitTiled`, a ~20 s toy fit in `\donttest{}`;
   - `cachedZarrStore`, the `xenpanc*` getters, `her2posStore`,
-    `her2posRep2Store`, `xzbreast5kStore`, `xzbreast5kReference` and
-    `xzbreast5kResult`, in `\dontrun{}`, since
+    `her2posRep2Store`, `xzbreast5kStore`, `xzbreast5kReference`,
+    `xzbreast5kResult`, `her2posFlexReference` and `wuReference`, in
+    `\dontrun{}`, since
     each downloads hundreds of MB or more.
   `cellTypeQC` and `purificationAudit` start from
   `inst/extdata/toy/toy_fit.rds` (40 KB): 3 simulated types, 300 cells,
@@ -357,7 +358,7 @@ OSN, never in the package.
   once per SPLIT block (~49,900 cells x 5,021 genes, dense). Both are
   benign; traced on 2026-12-29 by `warnsrc.R`, run on largerctd.
 
-- **HER2+ references and Rep2 fits (0.0.29).**
+- **HER2+ references and Rep2 fits (0.0.29, 0.0.30).**
   `inst/scripts/references/build_breast_refs.R` (moved from
   `~/PUNKST/rctd/build_refs.R` and `build_wu_minor.R`) builds
   `ref_her2pos_flex.rds` and `ref_wu_major_minor.rds` from GEO: one Wu
@@ -365,10 +366,11 @@ OSN, never in the package.
   in `colData`; set `metadata(ref)$labelCol` to switch level. Counts and
   labels are identical to the old `ref_flex` / `ref_wu` / `ref_wu_minor`,
   so RCTD cache keys match and old caches resume (checked 2026-12-30).
-  Not yet on OSN; write getters only once they are.
+  On OSN since 2026-12-30, with getters `her2posFlexReference()` and
+  `wuReference()` (0.0.30), which return paths like the other getters.
   `inst/scripts/fits/her2pos-rep2-rctd.R` fits Rep2 with all three at
-  Rep1's settings (`SDJ_REF_DIR`, `SDJ_CORES`; `SDJ_SUBSET` for a smoke
-  test), for the Linux machine.
+  Rep1's settings (`SDJ_CORES`; `SDJ_REF_DIR` for local copies instead of
+  the getters; `SDJ_SUBSET` for a smoke test), for the Linux machine.
 
 - **5K result: `inst/scripts/make-xzbreast5k-result.md`.** This is the
   whole XZBREAST5K section fitted against `ref_wu_5k.rds` (built by

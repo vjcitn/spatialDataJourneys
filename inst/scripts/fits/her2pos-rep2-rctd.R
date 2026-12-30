@@ -2,23 +2,26 @@
 ## references, one after another, as on Rep1 (~/PUNKST/rctd/run_rctd.R):
 ## Flex (17 types), Wu celltype_major (9), Wu celltype_minor (29).
 ##
-##   SDJ_REF_DIR=/path/to/refs SDJ_CORES=8 /usr/bin/time -v \
+##   SDJ_CORES=8 /usr/bin/time -v \
 ##       Rscript her2pos-rep2-rctd.R > rep2_rctd.log 2>&1
 ##
 ## Run it from an empty working directory: the caches and results go there.
 ##
-## Environment (no defaults; the script stops if one is unset):
-##   SDJ_REF_DIR  directory holding ref_her2pos_flex.rds and
-##                ref_wu_major_minor.rds, built by
-##                inst/scripts/references/build_breast_refs.R (MD5s checked
-##                below). The Wu file carries both label levels; wu and
-##                wu_minor are fitted from it with labelCol set to
-##                celltype_major and celltype_minor. Counts and labels are
-##                identical to the Rep1 fits' ref_flex.rds, ref_wu.rds and
-##                ref_wu_minor.rds, so Rep1's settings are reproduced exactly.
+## The references come from her2posFlexReference() (182 MB) and
+## wuReference() (405 MB), downloaded from OSN into the BiocFileCache on
+## first use, MD5 checked. Both were built by
+## inst/scripts/references/build_breast_refs.R. The Wu file carries both
+## label levels; wu and wu_minor are fitted from it with labelCol set to
+## celltype_major and celltype_minor. Counts and labels are identical to
+## the Rep1 fits' references, so Rep1's settings are reproduced exactly.
+##
+## Environment (no default; the script stops if it is unset):
 ##   SDJ_CORES    RCTD workers (max_cores). Memory scales with cells per
 ##                worker, not worker count; 5x4 tiles give ~6,000 cells each.
 ## Optional:
+##   SDJ_REF_DIR  a directory holding local copies of ref_her2pos_flex.rds
+##                and ref_wu_major_minor.rds, used instead of the getters
+##                (same MD5s required)
 ##   SDJ_REFS     comma-separated subset of flex,wu,wu_minor (default all,
 ##                in that order)
 ##   SDJ_SUBSET   a cell count: fit only the first n cells, for a smoke test.
@@ -53,10 +56,10 @@ suppressPackageStartupMessages({
     library(spatialDataJourneys); library(spatialdataR)
     library(SingleCellExperiment)
 })
-if (packageVersion("spatialDataJourneys") < "0.0.28")
-    stop("needs spatialDataJourneys >= 0.0.28")
+if (packageVersion("spatialDataJourneys") < "0.0.30")
+    stop("needs spatialDataJourneys >= 0.0.30 (reference getters)")
 
-ref_dir <- need("SDJ_REF_DIR")
+ref_dir <- Sys.getenv("SDJ_REF_DIR")
 cores   <- as.integer(need("SDJ_CORES"))
 if (is.na(cores) || cores < 1L) stop("SDJ_CORES must be a positive integer")
 refs <- strsplit(Sys.getenv("SDJ_REFS", "flex,wu,wu_minor"), ",")[[1]]
@@ -67,16 +70,25 @@ spec <- data.frame(row.names = c("flex", "wu", "wu_minor"),
                    label = c("Annotation", "celltype_major", "celltype_minor"))
 md5 <- c(ref_her2pos_flex.rds   = "6104e6c400b755051c4533836bd5ae76",
          ref_wu_major_minor.rds = "fa465d2fcfd19a075bd8121f82561164")
+getter <- c(ref_her2pos_flex.rds = "her2posFlexReference",
+            ref_wu_major_minor.rds = "wuReference")
 bad <- setdiff(refs, rownames(spec))
 if (length(bad)) stop("unknown reference(s): ", paste(bad, collapse = ", "))
 need_files <- unique(spec[refs, "file"])
-paths <- file.path(ref_dir, need_files)
-miss <- paths[!file.exists(paths)]
-if (length(miss)) stop("not found: ", paste(miss, collapse = ", "))
-wrong <- need_files[tools::md5sum(paths) != md5[need_files]]
-if (length(wrong))
-    stop("MD5 mismatch for ", paste(wrong, collapse = ", "),
-         ": not the references built by build_breast_refs.R")
+if (nzchar(ref_dir)) {
+    paths <- setNames(file.path(ref_dir, need_files), need_files)
+    miss <- paths[!file.exists(paths)]
+    if (length(miss)) stop("not found: ", paste(miss, collapse = ", "))
+    wrong <- need_files[tools::md5sum(paths) != md5[need_files]]
+    if (length(wrong))
+        stop("MD5 mismatch for ", paste(wrong, collapse = ", "),
+             ": not the references built by build_breast_refs.R")
+} else {
+    ## the getters check the MD5 before caching
+    paths <- vapply(need_files, function(f) match.fun(getter[[f]])(), "")
+}
+cat("references:\n"); print(data.frame(file = names(paths), path = unname(paths)),
+                             row.names = FALSE)
 
 x <- table(readSpatialData(her2posRep2Store(), images = FALSE, labels = FALSE,
                            shapes = FALSE, points = FALSE))
@@ -107,7 +119,7 @@ for (i in seq_along(refs)) {
     } else {
         t0 <- Sys.time()
         res <- tryCatch({
-            ref <- readRDS(file.path(ref_dir, spec[r, "file"]))
+            ref <- readRDS(paths[[spec[r, "file"]]])
             S4Vectors::metadata(ref)$labelCol <- spec[r, "label"]
             cat("reference", spec[r, "file"], "at", spec[r, "label"], "\n")
             print(validateReference(ref, rownames(x), rctdParams(ref_UMI_min = 25)))

@@ -329,6 +329,75 @@ xzbreast5kReference <- function(bfc = NULL, force = FALSE) {
                     bfc = bfc, force = force)
 }
 
+#' The Chromium Flex reference from the HER2+ Xenium block
+#'
+#' Returns the path of `ref_her2pos_flex.rds`, a reference from
+#' [cellTypeReference()]: Chromium Flex (scFFPE-seq) on curls of the same
+#' FFPE block as the HER2+ Xenium sections ([her2posStore()],
+#' [her2posRep2Store()]; Janesick et al. 2023), GEO GSM7782698, with the
+#' authors' labels (GSE243275, sheet `scFFPE-Seq`) in `colData` column
+#' `Annotation`. 17 types and 26,043 cells, after dropping the "Hybrid"
+#' labels (annotated doublets). The whole transcriptome is kept, 37,133
+#' genes, so it serves any panel. The first call downloads it (182 MB)
+#' from the Open Storage Network into the BiocFileCache and checks its MD5;
+#' later calls return the cached path.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the cached `.rds` file.
+#' @seealso `inst/scripts/references/build_breast_refs.R`, which built it
+#'   from GEO, and [wuReference()].
+#' @examples
+#' \dontrun{
+#' ## downloads 182 MB on first use
+#' ref <- readRDS(her2posFlexReference())
+#' }
+#' @export
+her2posFlexReference <- function(bfc = NULL, force = FALSE) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    .needPkg("BiocFileCache", "cache the downloaded reference")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/ref_her2pos_flex.rds"),
+                    md5 = "6104e6c400b755051c4533836bd5ae76",
+                    bfc = bfc, force = force)
+}
+
+#' The Wu breast cancer atlas reference, at two label levels
+#'
+#' Returns the path of `ref_wu_major_minor.rds`, a reference from
+#' [cellTypeReference()]: the breast cancer atlas of Wu et al. (2021, Nature
+#' Genetics; 26 tumours, 3' Chromium), GEO GSE176078, 29,733 genes by
+#' 100,064 cells, the whole transcriptome. Five older symbols are renamed
+#' to current HGNC ones (SDPR, PROL1, KIAA0101, C8orf4, FAM46C). `colData`
+#' has both of the authors' label levels: `celltype_major` (9 types), which
+#' `metadata(ref)$labelCol` names, and `celltype_minor` (29 types, each
+#' within one major type). To fit at the finer level, set
+#' `metadata(ref)$labelCol <- "celltype_minor"`: the fit reads only the
+#' counts and that column. The first call downloads it (405 MB) from the
+#' Open Storage Network into the BiocFileCache and checks its MD5; later
+#' calls return the cached path.
+#'
+#' @inheritParams cachedZarrStore
+#' @return character(1), the path of the cached `.rds` file.
+#' @seealso `inst/scripts/references/build_breast_refs.R`, which built it
+#'   from GEO, and [her2posFlexReference()].
+#' @examples
+#' \dontrun{
+#' ## downloads 405 MB on first use
+#' ref <- readRDS(wuReference())
+#' S4Vectors::metadata(ref)$labelCol <- "celltype_minor"
+#' }
+#' @export
+wuReference <- function(bfc = NULL, force = FALSE) {
+    stopifnot(is.logical(force), length(force) == 1L)
+    .needPkg("BiocFileCache", "cache the downloaded reference")
+    if (is.null(bfc)) bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
+    .cachedDownload(paste0("https://mghp.osn.xsede.org/bir190004-bucket01/",
+                           "BiocXenZarr/ref_wu_major_minor.rds"),
+                    md5 = "fa465d2fcfd19a075bd8121f82561164",
+                    bfc = bfc, force = force)
+}
+
 #' The fitted result for the whole 5K breast section
 #'
 #' Returns the path of `xzbreast5k_wu_major_0.0.20.rds`, the object
