@@ -12,12 +12,27 @@ format:
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(eval = FALSE, collapse = TRUE, comment = "#>")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+## TRUE when every package named is installed (all are in Suggests)
+have <- function(...) all(vapply(c(...), requireNamespace, NA, quietly = TRUE))
 ```
-
 
 ```{r load}
 library(spatialDataJourneys)
+```
+
+This vignette needs three files from the Open Storage Network: the store
+(2.0 GB), the reference (262 MB) and the published result (54 MB). Each
+chunk that needs one runs only when it is already in the BiocFileCache;
+otherwise the chunk is shown but not run, and the message below names the
+call that fills the cache. Nothing is downloaded while the vignette is
+built.
+
+```{r cached}
+have_store  <- resourceCached("xenpancStore") && have("spatialdataR")
+have_ref    <- resourceCached("xenpancReference") && have("SeuratObject")
+have_result <- resourceCached("xenpancResult")
+c(store = have_store, reference = have_ref, result = have_result)
 ```
 
 # 1. The store
@@ -34,7 +49,7 @@ Network, with no egress charge, caches it with BiocFileCache, unzips it there
 on first use and returns its path. It checks the archive's MD5. Later calls
 reuse the cache.
 
-```{r read}
+```{r read, eval = have_store}
 library(spatialdataR)
 xzarr <- xenpancStore()
 sd <- readSpatialData(xzarr, images = FALSE, labels = FALSE,
@@ -71,7 +86,7 @@ the BiocFileCache, checks its MD5 and returns its path.
 `inst/scripts/make-reference.md` records its checksum, contents and what is
 not recorded about how it was made.
 
-```{r ref}
+```{r ref, eval = have_ref}
 ref <- seuratToReference(xenpancReference(),
                          labelCol = "CellType1", drop_types = "Endocrine")
 journey(ref)
@@ -87,7 +102,7 @@ carries several label columns at different granularities -- `CellType1` and
 
 # 3. Before fitting
 
-```{r validate}
+```{r validate, eval = have_store && have_ref}
 validateReference(ref, panel = rownames(spe))
 auditPanelCoverage(ref, panel = rownames(spe))
 ```
@@ -111,7 +126,7 @@ The fit never sees the reference's whole transcriptome, only the genes it
 shares with the panel. A principal component analysis of the reference
 computed both ways shows what that restriction costs:
 
-```{r refpca}
+```{r refpca, eval = have_store && have_ref}
 ref <- referencePCA(ref, name = "PCA")
 ref <- referencePCA(ref, genes = rownames(spe), name = "PCA_panel")
 journey(ref)
@@ -127,7 +142,9 @@ Seven types are too many to tell apart by colour in a single scatter, so
 each is highlighted in turn, with the mean silhouette width on the first ten
 components as a summary of how well it separates from the rest:
 
-```{r refpca-plot}
+```{r refpca-plot, eval = have_store && have_ref && have("cluster")}
+#| fig-width: 12
+#| fig-height: 4
 lab <- factor(SummarizedExperiment::colData(ref)$cell_type)
 views <- c(PCA = "All genes", PCA_panel = "Panel genes")
 sil <- sapply(names(views), function(nm) {
@@ -159,9 +176,10 @@ for (nm in names(views)) {
 par(op)
 ```
 
-![Reference PCA, each type highlighted against the others: whole
-transcriptome (top) and the 375 of the panel's 380 genes that are in the
-reference (bottom).](figures/xenpanc-reference-pca.png)
+```{r refpca-fig, echo = FALSE, eval = !(have_store && have_ref && have("cluster"))}
+#| fig-cap: "Reference PCA, each type highlighted against the others, as the chunk above draws it when it runs: whole transcriptome (top) and the 375 of the panel's 380 genes that are in the reference (bottom)."
+knitr::include_graphics("figures/xenpanc-reference-pca.png")
+```
 
 Three things are visible, and each bears on the fit.
 
@@ -190,7 +208,9 @@ median would fall in the gap between them. The clusters are found with
 `kmeans()`, which has a random start, so the chunk sets a seed before
 calling it:
 
-```{r refpca-biplot}
+```{r refpca-biplot, eval = have_store && have_ref && have("ggplot2", "ggbiplot", "ggrepel", "patchwork")}
+#| fig-width: 12
+#| fig-height: 6
 library(ggplot2)
 pm <- S4Vectors::metadata(ref)$pca$PCA
 x <- SummarizedExperiment::colData(ref)$PCA
@@ -255,9 +275,10 @@ p <- patchwork::wrap_plots(biplotPanel(c(1, 2)), biplotPanel(c(1, 3)),
 p
 ```
 
-![Biplots of the whole-transcriptome reference PCA, PC1 against PC2 (left)
-and PC1 against PC3 (right), with arrows for the 12 genes loading most
-heavily in each plane.](figures/xenpanc-reference-biplot.png)
+```{r refpca-biplot-fig, echo = FALSE, eval = !(have_store && have_ref && have("ggplot2", "ggbiplot", "ggrepel", "patchwork"))}
+#| fig-cap: "Biplots of the whole-transcriptome reference PCA, as the chunk above draws them when it runs: PC1 against PC2 (left) and PC1 against PC3 (right), with arrows for the 12 genes loading most heavily in each plane."
+knitr::include_graphics("figures/xenpanc-reference-biplot.png")
+```
 
 In the first panel, PC1 runs from immune and housekeeping genes (B2M, CD74)
 to normal ductal genes (FXYD2, SLC4A4, ANXA4, CLU), and PC2 is a stromal
@@ -281,7 +302,9 @@ replace this 3,000-cell sketch with the full atlas.
 
 # 4 and 5. Fit and purify
 
-```{r fit}
+```{r fit, eval = FALSE}
+## not run when the vignette is built: about 75 min on 2 cores; the
+## result it returned is read from xenpancResult() below
 set.seed(20261212)   # RCTD samples cells to choose sigma; see below
 res <- rctdSplitTiled(spe, ref,
                       tiles = tileGrid(6L, 4L),
@@ -327,7 +350,7 @@ from the Open Storage Network, cached and MD5-checked), so the auditing
 below can run without the fit. `inst/scripts/make-result.md` records how it
 was made.
 
-```{r result}
+```{r result, eval = have_result}
 res <- readRDS(xenpancResult())
 ```
 
@@ -345,7 +368,7 @@ that space and returns the boundaries in their intrinsic space, microns,
 the space of the fitted coordinates; here x from 2,550 to 4,675 and y from
 2,125 to 4,250 µm, 33,375 cells.
 
-```{r crop}
+```{r crop, eval = have_store && have_result && have("sf")}
 library(sf)
 cb <- readShape(file.path(xzarr, "shapes/cell_boundaries"))
 bb <- st_bbox(c(xmin = 12000, xmax = 22000, ymin = 10000, ymax = 20000))
@@ -364,7 +387,7 @@ are RCTD's doublet-mode weights, in which a singlet's (and an uncertain
 doublet's) single weight is 1 by construction, a certain doublet's two
 weights sum to 1, and a reject's are all 0.
 
-```{r calls}
+```{r calls, eval = have_store && have_result && have("sf")}
 i <- match(cells$cell_id, colnames(res))
 sc <- res$spot_class[i]
 cells$call <- ifelse(is.na(i), "not fitted",
@@ -390,7 +413,7 @@ cells <- st_set_geometry(cells, st_geometry(cells) * matrix(c(1, 0, 0, -1), 2))
 The whole crop, one point per cell at its centroid. A polygon per cell
 here would make a 100 MB page; points in WebGL make a few MB.
 
-```{r calls-overview}
+```{r calls-overview, eval = have_store && have_result && have("sf", "ggplot2", "plotly")}
 #| warning: false
 library(ggplot2)
 library(plotly)
@@ -413,7 +436,7 @@ on the lymphoid aggregate at (3,600, 3,200) µm. Cell outlines are drawn in
 white and nucleus outlines in black, so the margin each cell was given
 around its nucleus is visible.
 
-```{r calls-zoom}
+```{r calls-zoom, eval = have_store && have_result && have("sf", "ggplot2", "plotly")}
 #| warning: false
 ctr <- c(3600, -3200); h <- 125
 win <- st_as_sfc(st_bbox(c(xmin = ctr[1] - h, xmax = ctr[1] + h,
@@ -476,7 +499,7 @@ Each window is drawn three times: the H&E; the H&E with cell outlines
 coloured by call and nuclei in black; and the calls alone. The outlines
 are cropped from the same shape elements as above.
 
-```{r he-windows}
+```{r he-windows, eval = have_store && have_result && have("sf", "ggplot2", "patchwork", "jpeg")}
 #| warning: false
 #| fig-width: 15
 #| fig-height: 5.6
@@ -539,7 +562,7 @@ Fibroblast and Myeloid. What they cannot say:
   They carry few counts, and the reference has no granulocyte class to
   assign them to.
 
-```{r he-junction}
+```{r he-junction, eval = have_store && have_result && have("sf", "ggplot2", "patchwork", "jpeg")}
 #| warning: false
 #| fig-width: 15
 #| fig-height: 5.6
@@ -559,7 +582,7 @@ expansions collect too few counts to fit.
 Molecule level first, because it can disqualify a gene before any
 cell-level conclusion rests on it.
 
-```{r panelqc}
+```{r panelqc, eval = have_store && have_result && have("arrow")}
 pq <- panelQC(file.path(xzarr, "points/transcripts/points.parquet"))
 S4Vectors::metadata(pq)$control_classes
 subset(pq, !is_control & nzchar(flags))
@@ -577,7 +600,7 @@ That second statistic has a matching test. Given any cell subset that looks
 enriched for something, ask whether its enrichment across all genes tracks
 how badly each gene localises:
 
-```{r ambient}
+```{r ambient, eval = have_store && have_result && have("arrow")}
 ## the subset from NOTES-pdac-section.md: CEACAM8+ but CEACAM6- cells
 m <- SummarizedExperiment::assay(res, "X")
 suspect <- colnames(res)[m["CEACAM8", ] > 0 & m["CEACAM6", ] == 0]
@@ -597,7 +620,7 @@ cell identity.
 
 Then cell level.
 
-```{r cellqc}
+```{r cellqc, eval = have_store && have_ref && have_result && have("arrow")}
 cellTypeQC(res, markers = list(B.Cells = "MS4A1", Epithelium = "EPCAM",
                                T.Cells = "CD3E"))
 pa <- purificationAudit(res, ref)

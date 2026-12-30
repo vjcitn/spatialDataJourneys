@@ -264,8 +264,9 @@ These read existing columns, record no `.step()` and change no object.
    - 2.26 M transcripts exported in 2 s (3,359 off-panel; 82% in a cell
      of the crop), 11 s in all, the decode taking 4 s;
    - every cell decoded, and `punkst_n_tx` equals Xenium's
-     `transcript_counts` cell by cell (correlation 1), so the `int32`
-     `cell_id` and `-1` unassigned map correctly;
+     `transcript_counts` in 9,901 of the 10,000 cells; the other 99 have
+     1 to 30 fewer (median 2), never more (checked 2026-12-30), so the
+     `int32` `cell_id` and `-1` unassigned map correctly;
    - median top-factor probability 0.76 (toy: 1.0).
 
    The figures here are from the rerun with `--reproducible-init`

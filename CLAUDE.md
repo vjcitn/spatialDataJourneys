@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.31.
+Started 2026-12-10. Version 0.0.32.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -237,8 +237,12 @@ OSN, never in the package.
   recorded). To run an example without installing: `tools::Rd2ex()`, then
   `source(print.eval = TRUE)` after `devtools::load_all()`.
 - Vignettes are Quarto (`.qmd`, `VignetteEngine{quarto::html}`).
-  - `spatialDataJourneys.qmd` and `xenpanc.qmd` are `eval = FALSE`
-    throughout.
+  - `spatialDataJourneys.qmd` has no code. `xenpanc.qmd` runs each chunk
+    whose downloads are cached (`resourceCached()`, 0.0.32; about 50 s
+    with all three cached) and otherwise shows it unrun with the
+    message; the RCTD fit itself is never run (about 75 min), the
+    result is read from `xenpancResult()`. Its two static PCA figures
+    appear only when the chunks drawing them did not run.
   - `ontology.qmd` (started 2026-12-25) runs in full: about 9 s once
     `cl.db` is cached, evaluated only when ontoProc2 and RSQLite are
     installed. It shows the strategy on Wu minor and the HER2+ panel:
@@ -246,8 +250,9 @@ OSN, never in the package.
     coverage over all anchors.
   - `punkst.qmd` (2026-12-29) runs the toy fit in about 6 s when the
     punkst binary (`PUNKST`) and arrow are present, and otherwise renders
-    with a note and those chunks unrun. Its HER2+ Rep1 part is
-    `eval = FALSE`, quoting the ADR's recorded figures; update both
+    with a note and those chunks unrun. Its HER2+ Rep1 part runs (about
+    3 min) when `her2posStore()` is cached as well, and quotes the ADR's
+    recorded figures, which the seeded run reproduces; update both
     together.
   - Render a vignette against a scratch install (`R CMD INSTALL -l`),
     outside the repo, so no HTML lands in `vignettes/`.
