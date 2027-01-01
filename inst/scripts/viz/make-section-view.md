@@ -50,6 +50,40 @@ right-hand panel explains the transcript or cell under the mouse.
 `view_calls.py` is a simpler whole-section view of the written calls,
 without transcripts: `$XENPANC_PY $D/view_calls.py XZARR_calls`.
 
+## HER2+ Rep2, three references
+
+The same viewer shows the three fits of HER2+ Xenium Replicate 2
+(`her2posRep2Store()`, `fitResult("her2posRep2", <ref>)` for `ref` in
+`flex`, `wu`, `wu_minor`). Rep2 has no H&E in its store, so the underlay is
+DAPI. Each reference needs its own store copy, since `write_calls.R` writes
+one fit's `rctd_*` columns. The colours come from `palettes/` (one JSON per
+reference, grouped by compartment: tumour and DCIS red/orange, stroma and
+vessels green/teal, normal epithelium and myoepithelium olive, immune
+blue/purple/brown/pink). Built 2027-01-01 with 0.0.35; per reference,
+writing the calls took 3 s, the precompute 27-35 s and 760 MB:
+
+```sh
+sdj() { Rscript -e "suppressMessages(library(spatialDataJourneys)); cat($1)"; }
+STORE=$(sdj 'her2posRep2Store()')
+for r in flex wu wu_minor; do
+    cp -cR "$STORE" her2posRep2_${r}_calls.zarr
+    RES=$(sdj "fitResult('her2posRep2', '$r')")
+    Rscript $D/write_calls.R her2posRep2_${r}_calls.zarr "$RES"
+    Rscript $D/section_tx.R section_tx_$r "$RES" "$STORE"
+done
+export XENPANC_CALLS_STORE=$PWD/her2posRep2_flex_calls.zarr \
+       XENPANC_SECTION_TX=$PWD/section_tx_flex
+$D/runsec.sh --palette $D/palettes/her2pos_flex.json --center 1900 1500
+```
+
+`--center 1900 1500` (µm) opens on the 200 µm window with the most
+confident calls of both invasive tumour and stroma under Flex (53 and 50
+cells). `palettes/wu_major.json` and `palettes/wu_minor.json` go with `wu`
+and `wu_minor`. Seen zoomed out, all three agree on the layout: invasive
+tumour at upper left, DCIS ducts at upper right, a stroma-dominated lower
+half. Whether that region accounts for Rep2's larger stromal share than
+Rep1's (`../fits/README.md`) is not yet checked.
+
 ## One region in napari (`export_napari.R`, `napari_view.py`)
 
 ```sh

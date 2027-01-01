@@ -203,7 +203,9 @@ Change both together. `write_calls.R` and `section_tx.R` default to
 xenpanc but take a result `.rds` (and, for `section_tx.R`, a store) for
 any section, including Xenium 1.x conventions (integer `cell_id`, `-1`
 unassigned). `section_view.py --palette` takes a JSON file mapping each
-call to its colour. Inputs come from env vars (`XENPANC_PY`,
+call to its colour. `palettes/` holds one per reference fitted to
+HER2+ (Flex, Wu major, Wu minor), used for the Rep2 views (recipe in
+`make-section-view.md`, 2027-01-01). Inputs come from env vars (`XENPANC_PY`,
 `XENPANC_CALLS_STORE`, `XENPANC_SECTION_TX`, optional `XENPANC_HE*`,
 `SDR_LIB`, `SDJ_SRC`), never paths. The Python side needs the Zarr-v3
 stack in `requirements.txt`; napari 0.10 specifics (no

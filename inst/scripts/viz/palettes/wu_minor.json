@@ -1,0 +1,13 @@
+{"Cancer Her2 SC": "#D62728", "Cancer Cycling": "#8C1C13", "Cancer LumB SC": "#FF7F0E",
+ "Cancer LumA SC": "#FDB863", "Cancer Basal SC": "#F4A6A6",
+ "Mature Luminal": "#BCBD22", "Luminal Progenitors": "#DBDB8D", "Myoepithelial": "#807D1E",
+ "CAFs MSC iCAF-like": "#2CA02C", "CAFs myCAF-like": "#1B5E20",
+ "PVL Immature": "#98DF8A", "PVL Differentiated": "#5FAE55", "Cycling PVL": "#C7E9C0",
+ "Endothelial ACKR1": "#17BECF", "Endothelial RGS5": "#0E7C86",
+ "Endothelial CXCL12": "#9EDAE5", "Endothelial Lymphatic LYVE1": "#4A6FA5",
+ "T cells CD4+": "#1F77B4", "T cells CD8+": "#AEC7E8", "Cycling T-cells": "#0B3C6B",
+ "NK cells": "#393B79", "NKT cells": "#6B6ECF",
+ "B cells Memory": "#9467BD", "B cells Naive": "#C5B0D5", "Plasmablasts": "#E377C2",
+ "Macrophage": "#8C564B", "Monocyte": "#C49C94", "Cycling_Myeloid": "#5C3A2E",
+ "DCs": "#F7B6D2",
+ "uncertain": "#555555", "rejected": "#999999", "not fitted": "#DDDDDD"}

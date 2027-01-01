@@ -1,0 +1,5 @@
+{"Cancer Epithelial": "#D62728", "Normal Epithelial": "#BCBD22",
+ "CAFs": "#2CA02C", "PVL": "#98DF8A", "Endothelial": "#17BECF",
+ "T-cells": "#1F77B4", "B-cells": "#9467BD", "Plasmablasts": "#E377C2",
+ "Myeloid": "#8C564B",
+ "uncertain": "#555555", "rejected": "#999999", "not fitted": "#DDDDDD"}
