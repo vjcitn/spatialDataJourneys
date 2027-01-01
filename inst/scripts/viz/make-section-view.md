@@ -81,8 +81,9 @@ confident calls of both invasive tumour and stroma under Flex (53 and 50
 cells). `palettes/wu_major.json` and `palettes/wu_minor.json` go with `wu`
 and `wu_minor`. Seen zoomed out, all three agree on the layout: invasive
 tumour at upper left, DCIS ducts at upper right, a stroma-dominated lower
-half. Whether that region accounts for Rep2's larger stromal share than
-Rep1's (`../fits/README.md`) is not yet checked.
+half. That region is sparse and accounts for only about a third of
+Rep2's larger stromal share than Rep1's; most comes from fibroblast-rich
+tissue spread over the section (`../fits/README.md`, `stroma_share.R`).
 
 ## One region in napari (`export_napari.R`, `napari_view.py`)
 

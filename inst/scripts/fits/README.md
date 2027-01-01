@@ -89,9 +89,53 @@ all three references:
 
 Since three independently built references agree, this reads as a
 difference in section composition (Rep2 has 118,752 cells against
-Rep1's ~168,000) rather than in the fit; not yet checked spatially.
+Rep1's ~168,000) rather than in the fit.
 Median per-tile sigma is a little higher on Rep2: 0.55 → 0.64 (Flex),
 0.585 → 0.625 (Wu major), 0.475 → 0.52 (Wu minor).
+
+**Where Rep2's extra stroma comes from** (`stroma_share.R`, 2027-01-01;
+`SDJ_REP1_DIR` names the Rep1 results). The field is cut into 100 µm
+windows. Each window gets an epithelial fraction e = epi / (epi + fib)
+from raw counts of 7 epithelial markers (EPCAM, KRT7, KRT8, ERBB2, CDH1,
+ELF3, CLDN4) and 8 fibroblast markers (LUM, POSTN, PDGFRA, SFRP4, FBLN1,
+MMP2, CCDC80, MEDAG), so it uses no RCTD output. The difference in
+stromal share splits exactly into composition (the shares of cells in
+each e class change) and within-class (the stromal share inside a class
+changes), each weighted by the two sections' average:
+
+| Reference | Stromal share | Difference, pp | Composition | Within-class |
+|---|---|---|---|---|
+| Flex (Stromal) | 25.1 → 32.5 | +7.4 | +5.8 | +1.6 |
+| Wu major (CAFs) | 22.5 → 30.4 | +8.0 | +6.0 | +2.0 |
+| Wu minor (iCAF-like) | 11.9 → 18.5 | +6.5 | +3.7 | +2.8 |
+
+With 200 µm windows the split is nearly the same (Flex +6.1 and +1.3).
+Cells in fibroblast-only windows (e < 0.1) are 16.0% of Rep2 against
+5.9% of Rep1, and those in epithelium-dominated windows (e ≥ 0.9) 19.6%
+against 27.5%. In the same kind of tissue the calls mostly agree within
+1-2 pp; the largest within-class part is in the fibroblast-only windows
+(Flex 54.6% → 63.3% stromal). Wu minor's larger within-class part is
+partly a shift between its two CAF types: summed, CAFs go 24.4% → 32.1%,
+like the other references.
+
+The stroma-dominated lower part of the Rep2 view explains only about a
+third of the difference. By thirds of the 7.5 × 5.5 mm field along y
+(Flex; the sections are not registered, so a third is a position in the
+field, not matched anatomy):
+
+| Third | Rep1 cells | Rep2 cells | Rep2 cells / mm² of field | Rep2 stromal |
+|---|---|---|---|---|
+| top | 57,980 | 63,533 | 4,628 | 26.7% |
+| middle | 63,448 | 41,474 | 3,021 | 35.0% |
+| bottom | 42,427 | 11,507 | 838 | 56.0% |
+
+Rep2's bottom third is sparse (Rep1's holds 3,091 cells / mm²) and
+carries 6,443 of its 37,915 stromal calls. Without it Rep2's stromal
+share is still 30.0%, so the bottom third accounts for about 2.5 of the
+7.4 pp. The rest is spread over the section: Rep2's top third already
+has 15.5% of its cells in fibroblast-only windows, Rep1's none. The
+sparse bottom third also accounts for most of Rep2's lower cell count.
+e is a marker ratio, not a pathology annotation.
 
 The results (`her2posRep2_<ref>_0.0.34.rds`, 52, 52 and 67 MB) are on OSN
 since 2027-01-01, returned by `fitResult("her2posRep2", "flex")`,
