@@ -41,8 +41,11 @@ Error in saveRDS(res, out) :
 
 That machine had spatialdataR from GitHub, `HelenaLC/spatialdataR` branch
 `devel`, commit `5d68fd0` (2026-12-09). It reads assay `"X"` as a
-Zarr-backed `DelayedArray`. The exact class was not recorded; ZarrArray
->= 1.2 offers both `ZarrMatrix` and the anndata layout `ZarrSparseMatrix`.
+Zarr-backed `DelayedArray`: checked on exouser on 2027-01-01 on the Rep2
+store, `class(assay(table(sd), "X"))` is `DelayedMatrix` and its seed
+`CSC_ZarrSparseMatrixSeed` (ZarrArray's anndata sparse layout), so the
+counts stay sparse on disk and `.inMemory()`'s realisation to
+`dgCMatrix` is sparse-to-sparse.
 spatialdataR 1.0.0 on the Mac reads the same table as a `dgCMatrix`, so
 the problem had not been seen.
 
@@ -228,8 +231,8 @@ only to be ruled out.
    should alabaster directories (zipped) be accepted alongside?
 4. For C, what of `metadata()` must travel with a result written into a
    store, and in what anndata slot?
-5. Which Zarr class did devel `5d68fd0` actually return for `"X"`:
-   `ZarrMatrix` or `ZarrSparseMatrix`? It decides whether realisation
-   on the Linux side is sparse-to-sparse. To record:
-   `class(assay(table(sd), "X"))` and `class(seed(...))`.
+5. ~~Which Zarr class did devel `5d68fd0` actually return for `"X"`?~~
+   Answered 2027-01-01 on exouser: a `DelayedMatrix` over a
+   `CSC_ZarrSparseMatrixSeed`, so realisation is sparse-to-sparse (see
+   Context).
 6. Should anything be raised upstream (D), and with whom first?

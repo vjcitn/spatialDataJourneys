@@ -454,7 +454,8 @@ OSN, never in the package.
   default); results written into a store copy with `writeTable()`; or
   upstream (no Zarr counterpart of `saveHDF5SummarizedExperiment()`
   exists; alabaster has no Zarr backend). `punkstFit()` realises too
-  (0.0.34, decided by Vince). 6 open questions.
+  (0.0.34, decided by Vince). Devel `"X"` is a `DelayedMatrix` over a
+  `CSC_ZarrSparseMatrixSeed` (checked 2027-01-01). 5 open questions.
 
 - **Stores on OSN** (`BiocXenZarr/` in `bir190004-bucket01`), each with a
   getter built on `cachedZarrStore()`: download once into BiocFileCache,
