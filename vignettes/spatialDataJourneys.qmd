@@ -39,3 +39,34 @@ Every step appends to one provenance log, the `journey`, carried in
 `SummarizedExperiment`, a result is the store's table -- whatever class
 `table()` returns -- with columns added, and the
 conventions each function needs are asserted at its entry.
+
+# Published results
+
+A fit can take hours, so the package publishes some of its results: each
+is the object a fitting function returned, the section with its calls as
+`colData` columns and its provenance in `metadata()`, saved with
+`saveRDS()` on the Open Storage Network. `listResults()` catalogues them,
+one row per fit of a section against a reference by a method. It records
+the function that made the fit (so far `rctdSplitTiled()`: RCTD, then
+SPLIT), the reference (a name in `listReferences()`), the cells fitted,
+and the package version, seed and date of the fit, with the file recording
+how it was made. `fitResult()` downloads one, into the BiocFileCache with
+its MD5 checked, and returns its path:
+
+```{r}
+listResults()
+res <- readRDS(fitResult("her2posRep2", reference = "wu_minor"))
+```
+
+A section may carry several fits. HER2+ Xenium Replicate 2
+(`her2posRep2Store()`) has three, at the settings used on Replicate 1:
+the 10x Flex reference from the same tissue block (17 types), and the Wu
+breast atlas at its major (9) and minor (29) levels. Reading them side by
+side is the multi-reference comparison that
+`inst/ADRs/multi-reference-design.md` discusses;
+`inst/scripts/fits/README.md` has their figures and the comparison with
+Replicate 1. Where a section has more than one fit, `fitResult()` needs
+the reference (and, once there are several methods, the method), and
+otherwise says which fits there are. To run an example only when its file
+is already cached, test `resourceCached()` with the fit's `id`, such as
+`"her2posRep2_rctd_wu_minor"`.

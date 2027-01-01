@@ -31,7 +31,7 @@ built.
 ```{r cached}
 have_store  <- resourceCached("xenpancStore") && have("spatialdataR")
 have_ref    <- resourceCached("xenpancReference") && have("SeuratObject")
-have_result <- resourceCached("xenpancResult")
+have_result <- resourceCached("xenpanc_rctd_geosketch")
 c(store = have_store, reference = have_ref, result = have_result)
 ```
 
@@ -345,13 +345,21 @@ differentially expressed gene lists, and the log of the sigma search -- is in
 `metadata(res)$rctd_tiles`.
 
 The cache is for resuming work, not for sharing it. The result itself is
-published: `xenpancResult()` fetches the object this call returned (54 MB,
-from the Open Storage Network, cached and MD5-checked), so the auditing
-below can run without the fit. `inst/scripts/make-result.md` records how it
-was made.
+published: `fitResult("xenpanc")` fetches the object this call returned
+(54 MB, from the Open Storage Network, cached and MD5-checked), so the
+auditing below can run without the fit. `inst/scripts/make-result.md`
+records how it was made.
+
+Published fits are catalogued by `listResults()`, one row per fit of a
+section against a reference by a method, with the package version, seed
+and date of the fit. `fitResult()` chooses among them by section, then by
+reference and method where the section has more than one fit. This
+section has one, so the section's name is enough; `xenpancResult()`, the
+older name, returns the same file.
 
 ```{r result, eval = have_result}
-res <- readRDS(xenpancResult())
+listResults()[, c("id", "section", "method", "reference", "cells_fitted")]
+res <- readRDS(fitResult("xenpanc"))
 ```
 
 # Looking at the calls
