@@ -1,6 +1,13 @@
 # Whole-section fits
 
-## `her2pos-rep2-rctd.R`: HER2+ Rep2, three references
+## `her2pos-rctd.R`: HER2+ Rep1 or Rep2, three references
+
+`SDJ_SECTION` chooses the section: `her2pos` (Rep1, `her2posStore()`,
+167,780 cells) or `her2posRep2` (Rep2). Until 2027-01-01 the script was
+`her2pos-rep2-rctd.R` and fitted only Rep2; Rep1 had been fitted on
+2026-12-18 by a script outside the repo with the same settings. A refit
+of Rep1 with this script, so that both sections' results come from the
+same code and version, is pending. The Rep2 run is described below.
 
 RCTD + SPLIT on the whole HER2+ Xenium Rep2 section (`her2posRep2Store()`,
 118,752 cells, the same 313-gene panel as Rep1) with the three references
@@ -19,13 +26,13 @@ the Rep1 fits used. `SDJ_REF_DIR` may name a directory of local copies
 instead (same MD5s). From an empty directory:
 
 ```sh
-SDJ_CORES=8 /usr/bin/time -v \
-    Rscript her2pos-rep2-rctd.R > rep2_rctd.log 2>&1
+SDJ_SECTION=her2posRep2 SDJ_CORES=8 /usr/bin/time -v \
+    Rscript her2pos-rctd.R > her2posRep2_rctd.log 2>&1
 ```
 
-Collect `her2posRep2_<ref>_<version>.rds`, the `_session.txt` files,
-`her2posRep2_rctd_summary.tsv` and the log. The `cache_<ref>/`
-directories are only for resuming: rerun the same command in the same
+Collect `<section>_<ref>_<version>.rds`, the `_session.txt` files,
+`<section>_rctd_summary.tsv` and the log. The `cache_<section>_<ref>/`
+directories (before the rename, `cache_<ref>/`) are only for resuming: rerun the same command in the same
 directory and fitted tiles and SPLIT are read back, not refitted.
 
 Before 0.0.33 the script could fit and then fail at `saveRDS()` ("This

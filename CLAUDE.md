@@ -390,12 +390,15 @@ OSN, never in the package.
   so RCTD cache keys match and old caches resume (checked 2026-12-30).
   On OSN since 2026-12-30, with getters `her2posFlexReference()` and
   `wuReference()` (0.0.30), which return paths like the other getters.
-  `inst/scripts/fits/her2pos-rep2-rctd.R` fits Rep2 with all three at
-  Rep1's settings (`SDJ_CORES`; `SDJ_REF_DIR` for local copies instead of
+  `inst/scripts/fits/her2pos-rctd.R` (until 2027-01-01
+  `her2pos-rep2-rctd.R`) fits Rep1 or Rep2 (`SDJ_SECTION` = `her2pos` or
+  `her2posRep2`) with all three at Rep1's settings (`SDJ_CORES`; `SDJ_REF_DIR` for local copies instead of
   the getters; `SDJ_SUBSET` for a smoke test), for the Linux machine.
   Run there on 2027-01-01 with 0.0.34 (figures and the Rep1 comparison in
   `inst/scripts/fits/README.md`); the three results are on OSN, returned
-  by `fitResult("her2posRep2", "<reference>")` (0.0.35).
+  by `fitResult("her2posRep2", "<reference>")` (0.0.35). Rep1's fits
+  (2026-12-18, a script outside the repo) are unpublished; a refit with
+  `her2pos-rctd.R` is pending (smoke-tested on 1,500 cells, 2027-01-01).
 
 - **Fitted results: `listResults()` / `fitResult()` (`R/catalog.R`,
   0.0.35).** `inst/extdata/results.csv` has one row per published fit:

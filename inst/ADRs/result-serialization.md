@@ -29,7 +29,7 @@
 ## Context
 
 On 2026-12-30 the HER2+ Rep2 fit on the Linux machine
-(`inst/scripts/fits/her2pos-rep2-rctd.R`) ran for 66 min, fitted 116,514
+(`inst/scripts/fits/her2pos-rep2-rctd.R`, now `her2pos-rctd.R`) ran for 66 min, fitted 116,514
 of 118,752 cells, purified them with SPLIT, and then failed at its last
 line:
 

@@ -1,9 +1,11 @@
-## RCTD + SPLIT on the whole HER2+ Xenium Rep2 section with three
-## references, one after another, as on Rep1 (~/PUNKST/rctd/run_rctd.R):
-## Flex (17 types), Wu celltype_major (9), Wu celltype_minor (29).
+## RCTD + SPLIT on a whole HER2+ Xenium section, Rep1 or Rep2, with three
+## references, one after another: Flex (17 types), Wu celltype_major (9),
+## Wu celltype_minor (29). The settings are those of Rep1's first fits
+## (2026-12-18, a script outside the repo), so the two sections are
+## fitted alike.
 ##
-##   SDJ_CORES=8 /usr/bin/time -v \
-##       Rscript her2pos-rep2-rctd.R > rep2_rctd.log 2>&1
+##   SDJ_SECTION=her2posRep2 SDJ_CORES=8 /usr/bin/time -v \
+##       Rscript her2pos-rctd.R > her2posRep2_rctd.log 2>&1
 ##
 ## Run it from an empty working directory: the caches and results go there.
 ##
@@ -16,6 +18,9 @@
 ## the Rep1 fits' references, so Rep1's settings are reproduced exactly.
 ##
 ## Environment (no default; the script stops if it is unset):
+##   SDJ_SECTION  her2pos (Rep1, her2posStore(), 3.7 GB) or her2posRep2
+##                (Rep2, her2posRep2Store(), 3.3 GB): the store getter's
+##                prefix, as in listResults()$section. Outputs are named by it.
 ##   SDJ_CORES    RCTD workers (max_cores). Memory scales with cells per
 ##                worker, not worker count; 5x4 tiles give ~6,000 cells each.
 ## Optional:
@@ -28,8 +33,8 @@
 ##                Results are then named *_subset<n>_*, so they cannot be
 ##                mistaken for the whole section.
 ##
-## The store comes from her2posRep2Store() (3.3 GB from OSN on first use,
-## into the BiocFileCache; MD5 checked).
+## The store comes from the section's getter (from OSN on first use, into
+## the BiocFileCache; MD5 checked).
 ##
 ## Resumable: each reference has its own tile cache (cache_<ref>/); rerun
 ## the same command after an interruption. A reference whose result file
@@ -39,12 +44,14 @@
 ## Stochastic steps (RCTD's sigma sample; reference downsampling of types
 ## above 10,000 cells, i.e. Wu's T-cells and Cancer Epithelial, per tile):
 ## the stream is seeded with set.seed(20261218) before each reference, as
-## each Rep1 fit was seeded in its own process.
+## each of Rep1's first fits was seeded in its own process.
 ##
-## Outputs, per reference <r> (<v> = spatialDataJourneys version):
-##   her2posRep2_<r>_<v>.rds   the result of rctdSplitTiled()
-##   her2posRep2_<r>_<v>_session.txt
-## and her2posRep2_rctd_summary.tsv, one row per reference.
+## Outputs, per reference <r> (<s> = SDJ_SECTION, <v> = spatialDataJourneys
+## version):
+##   <s>_<r>_<v>.rds   the result of rctdSplitTiled()
+##   <s>_<r>_<v>_session.txt
+## and <s>_rctd_summary.tsv, one row per reference. Caches are
+## cache_<s>_<r>/, so both sections can share a working directory.
 
 need <- function(v) {
     x <- Sys.getenv(v)
@@ -59,6 +66,10 @@ suppressPackageStartupMessages({
 if (packageVersion("spatialDataJourneys") < "0.0.33")
     stop("needs spatialDataJourneys >= 0.0.33 (reference getters; results that saveRDS() accepts)")
 
+section <- need("SDJ_SECTION")
+stores <- c(her2pos = "her2posStore", her2posRep2 = "her2posRep2Store")
+if (!section %in% names(stores))
+    stop("SDJ_SECTION must be one of: ", paste(names(stores), collapse = ", "))
 ref_dir <- Sys.getenv("SDJ_REF_DIR")
 cores   <- as.integer(need("SDJ_CORES"))
 if (is.na(cores) || cores < 1L) stop("SDJ_CORES must be a positive integer")
@@ -90,7 +101,7 @@ if (nzchar(ref_dir)) {
 cat("references:\n"); print(data.frame(file = names(paths), path = unname(paths)),
                              row.names = FALSE)
 
-x <- table(readSpatialData(her2posRep2Store(), images = FALSE, labels = FALSE,
+x <- table(readSpatialData(match.fun(stores[[section]])(), images = FALSE, labels = FALSE,
                            shapes = FALSE, points = FALSE))
 subset_n <- Sys.getenv("SDJ_SUBSET")
 tag <- ""
@@ -99,7 +110,7 @@ if (nzchar(subset_n)) {
     x <- x[, seq_len(min(n, ncol(x)))]
     tag <- sprintf("_subset%d", ncol(x))
 }
-cat("section:", nrow(x), "genes x", ncol(x), "cells\n")
+cat("section:", section, ",", nrow(x), "genes x", ncol(x), "cells\n")
 cat("references:", paste(refs, collapse = ", "), "; cores:", cores, "\n\n")
 
 ver <- as.character(packageVersion("spatialDataJourneys"))
@@ -109,7 +120,7 @@ summ <- data.frame(reference = refs, status = NA_character_, minutes = NA_real_,
                    reject = NA_integer_, file = NA_character_)
 for (i in seq_along(refs)) {
     r <- refs[i]
-    out <- sprintf("her2posRep2%s_%s_%s.rds", tag, r, ver)
+    out <- sprintf("%s%s_%s_%s.rds", section, tag, r, ver)
     summ$file[i] <- out
     cat("==== ", r, " (", format(Sys.time()), ")\n", sep = "")
     if (file.exists(out)) {
@@ -128,7 +139,7 @@ for (i in seq_along(refs)) {
                            tiles = tileGrid(5L, 4L),
                            rctd  = rctdParams(ref_UMI_min = 25, max_cores = cores),
                            split = splitParams(),
-                           cache = tileCache(sprintf("cache%s_%s", tag, r)))
+                           cache = tileCache(sprintf("cache_%s%s_%s", section, tag, r)))
         }, error = function(e) {
             cat("FAILED:", conditionMessage(e), "\n\n")
             NULL
@@ -152,7 +163,7 @@ for (i in seq_along(refs)) {
     cat("\n")
     rm(res); suppressWarnings(rm(ref)); invisible(gc())   # one reference in memory at a time
 }
-write.table(summ, sprintf("her2posRep2%s_rctd_summary.tsv", tag), sep = "\t",
+write.table(summ, sprintf("%s%s_rctd_summary.tsv", section, tag), sep = "\t",
             quote = FALSE, row.names = FALSE)
 print(summ, row.names = FALSE)
 if (any(summ$status == "failed")) quit(save = "no", status = 1L)
