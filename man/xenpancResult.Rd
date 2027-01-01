@@ -38,5 +38,6 @@ if (resourceCached("xenpancResult")) {
 }
 }
 \seealso{
-`inst/scripts/make-result.md` for how the result was made.
+`inst/scripts/make-result.md` for how the result was made;
+  [fitResult()], of which this is `fitResult("xenpanc")`.
 }

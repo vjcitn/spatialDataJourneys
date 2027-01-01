@@ -39,5 +39,6 @@ if (resourceCached("xzbreast5kResult")) {
 \seealso{
 `inst/scripts/make-xzbreast5k-result.md` for how the result was
   made, and the R session that made it, beside it on OSN as
-  `xzbreast5k_wu_major_0.0.20_session.txt`.
+  `xzbreast5k_wu_major_0.0.20_session.txt`; [fitResult()], of which
+  this is `fitResult("xzbreast5k")`.
 }

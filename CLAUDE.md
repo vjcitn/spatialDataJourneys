@@ -2,7 +2,7 @@
 
 R/Bioconductor package for reference-based cell typing of single-cell
 resolution spatial transcriptomics. Author: Vince Carey (vjcitn).
-Started 2026-12-10. Version 0.0.34.
+Started 2026-12-10. Version 0.0.35.
 
 ## Design constraints, already decided — do not relitigate
 
@@ -237,7 +237,7 @@ OSN, never in the package.
 - **Examples.** Every exported function has a running `@examples`
   (backlog of 16 cleared 2026-12-25), each under 1 s, except:
   - `rctdSplitTiled`, a ~20 s toy fit in `\donttest{}`;
-  - `cachedZarrStore` and the ten OSN getters, under
+  - `cachedZarrStore`, the ten OSN getters and `fitResult`, under
     `resourceCached()` (0.0.31): with the cache filled they take 1-5 s,
     `xzbreast5kStore` 14 s (reading a 699,110-cell table).
   `cellTypeQC` and `purificationAudit` start from
@@ -391,6 +391,25 @@ OSN, never in the package.
   `inst/scripts/fits/her2pos-rep2-rctd.R` fits Rep2 with all three at
   Rep1's settings (`SDJ_CORES`; `SDJ_REF_DIR` for local copies instead of
   the getters; `SDJ_SUBSET` for a smoke test), for the Linux machine.
+  Run there on 2027-01-01 with 0.0.34 (figures and the Rep1 comparison in
+  `inst/scripts/fits/README.md`); the three results are on OSN, returned
+  by `fitResult("her2posRep2", "<reference>")` (0.0.35).
+
+- **Fitted results: `listResults()` / `fitResult()` (`R/catalog.R`,
+  0.0.35).** `inst/extdata/results.csv` has one row per published fit:
+  `id`, `section` (the store getter's prefix), `method` (the function
+  that made it, so far only `rctdSplitTiled`), `reference` (a
+  `listReferences()` name) and provenance (version, seed, date, recipe).
+  `fitResult(section, reference, method)` returns the path; `reference`
+  and `method` may be omitted when only one fit matches. Download details
+  stay in `.osnResources`, keyed by the result's `id`, which
+  `resourceCached()` also accepts. Decided by Vince on 2027-01-01, so that
+  a new fit is a row, not an exported function: `*Result` names did not say
+  which method made the fit, and there was one function per section ×
+  method × reference. `xenpancResult()` and `xzbreast5kResult()` remain, as
+  aliases (`alias` column); add no more `*Result` getters. Publishing a
+  result: upload it, add a `results.csv` row and an `.osnResources` row
+  with its MD5 and size; `test-store.R` checks the two agree.
 
 - **5K result: `inst/scripts/make-xzbreast5k-result.md`.** This is the
   whole XZBREAST5K section fitted against `ref_wu_5k.rds` (built by

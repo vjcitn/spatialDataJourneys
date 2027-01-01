@@ -103,9 +103,40 @@ test_that("resourceCached never creates the default cache", {
     expect_false(dir.exists(d))
 })
 
-test_that("every exported getter is in the OSN table", {
-    expect_true(all(vapply(.osnResources$getter, exists, NA,
+test_that("every OSN row is a getter or a listed result", {
+    res <- listResults()
+    getters <- setdiff(.osnResources$key, res$id)
+    expect_true(all(vapply(getters, exists, NA,
+                           envir = asNamespace("spatialDataJourneys"))))
+    expect_true(all(res$id %in% .osnResources$key))
+    expect_false(anyDuplicated(res$id) > 0L)
+    expect_true(all(res$reference %in% listReferences()$name))
+    expect_true(all(paste0(res$section, "Store") %in% .osnResources$key))
+    al <- res$alias[!is.na(res$alias)]
+    expect_true(all(vapply(al, exists, NA,
                            envir = asNamespace("spatialDataJourneys"))))
     expect_false(anyDuplicated(.osnResources$file) > 0L)
     expect_true(all(grepl("^[0-9a-f]{32}$", .osnResources$md5)))
+})
+
+test_that("fitResult resolves a result before any download", {
+    expect_identical(.resultId("her2posRep2", "flex"), "her2posRep2_rctd_flex")
+    expect_identical(.resultId("her2posRep2", "wu_minor", "rctdSplitTiled"),
+                     "her2posRep2_rctd_wu_minor")
+    expect_identical(.resultId("xenpanc"), "xenpanc_rctd_geosketch")
+    expect_identical(.resultId("her2posRep2_rctd_wu"), "her2posRep2_rctd_wu")
+    expect_error(.resultId("her2posRep2"), "several fitted results.*wu_minor")
+    expect_error(.resultId("her2posRep2", "wu_5k"), "no fitted results")
+    expect_error(.resultId("nosuch"), "no fitted result for section")
+    expect_error(.resultId("xenpanc", method = "punkstFit"), "no fitted results")
+})
+
+test_that("resourceCached names the call that fills the cache", {
+    skip_if_not_installed("BiocFileCache")
+    bfc <- BiocFileCache::BiocFileCache(tempfile(), ask = FALSE)
+    expect_message(expect_false(resourceCached("her2posRep2_rctd_wu", bfc)),
+                   'fitResult\\("her2posRep2", "wu"\\) to populate')
+    expect_message(resourceCached("xenpancResult", bfc), "use xenpancResult\\(\\)")
+    expect_message(resourceCached("xenpanc_rctd_geosketch", bfc),
+                   "use xenpancResult\\(\\)")
 })

@@ -93,5 +93,8 @@ Rep1's ~168,000) rather than in the fit; not yet checked spatially.
 Median per-tile sigma is a little higher on Rep2: 0.55 → 0.64 (Flex),
 0.585 → 0.625 (Wu major), 0.475 → 0.52 (Wu minor).
 
-The results (`her2posRep2_<ref>_0.0.34.rds`, 52, 52 and 67 MB) are not
-yet on OSN.
+The results (`her2posRep2_<ref>_0.0.34.rds`, 52, 52 and 67 MB) are on OSN
+since 2027-01-01, returned by `fitResult("her2posRep2", "flex")`,
+`fitResult("her2posRep2", "wu")` and `fitResult("her2posRep2", "wu_minor")`
+(0.0.35; `listResults()` lists them). The logs, session files and summary
+are not on OSN.

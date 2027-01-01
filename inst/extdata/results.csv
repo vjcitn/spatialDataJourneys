@@ -1,0 +1,6 @@
+id,section,method,reference,label_column,cells_fitted,cells_total,package_version,seed,fit_date,alias,recipe
+xenpanc_rctd_geosketch,xenpanc,rctdSplitTiled,xenpanc_geosketch,CellType1,217244,235099,0.0.3,20261212,2026-12-14,xenpancResult,inst/scripts/make-result.md
+xzbreast5k_rctd_wu5k,xzbreast5k,rctdSplitTiled,wu_5k,celltype_major,539851,699110,0.0.7,20261228,2026-12-28,xzbreast5kResult,inst/scripts/make-xzbreast5k-result.md
+her2posRep2_rctd_flex,her2posRep2,rctdSplitTiled,flex,Annotation,116514,118752,0.0.34,20261218,2027-01-01,,inst/scripts/fits/README.md
+her2posRep2_rctd_wu,her2posRep2,rctdSplitTiled,wu,celltype_major,116514,118752,0.0.34,20261218,2027-01-01,,inst/scripts/fits/README.md
+her2posRep2_rctd_wu_minor,her2posRep2,rctdSplitTiled,wu_minor,celltype_minor,116514,118752,0.0.34,20261218,2027-01-01,,inst/scripts/fits/README.md

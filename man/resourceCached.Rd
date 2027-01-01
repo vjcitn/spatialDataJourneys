@@ -10,7 +10,9 @@ resourceCached(getter, bfc = NULL)
 \item{getter}{character(1), the name of a getter: `"xenpancStore"`,
 `"her2posStore"`, `"her2posRep2Store"`, `"xzbreast5kStore"`,
 `"xenpancReference"`, `"xenpancResult"`, `"xzbreast5kReference"`,
-`"her2posFlexReference"`, `"wuReference"` or `"xzbreast5kResult"`.}
+`"her2posFlexReference"`, `"wuReference"` or `"xzbreast5kResult"`;
+or the `id` of a fitted result in [listResults()], such as
+`"her2posRep2_rctd_flex"`, which [fitResult()] returns.}
 
 \item{bfc}{a `BiocFileCache`; the default is the user's default cache.}
 }
